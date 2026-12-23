@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 18px/1.5 "Segoe UI", "Nirmala UI", sans-serif; color: #17112e; background: #fff; }
+header { display: flex; align-items: center; gap: 14px; padding: 12px 24px; background: #2b1a8f; border-bottom: 4px solid #ffd21f; color: #fff; font-size: 22px; font-weight: 600; }
+header img { width: 48px; height: 48px; border-radius: 50%; }
+main { max-width: 640px; margin: 0 auto; padding: 24px; }
+h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.2; }
+h2 { margin: 32px 0 4px; font-size: 22px; }
+label { display: block; margin-top: 18px; font-weight: 600; }
+input { display: block; width: 100%; margin-top: 4px; padding: 12px 14px; border: 2px solid #8d86ab; border-radius: 10px; font: inherit; }
+input:focus-visible, button:focus-visible { outline: 3px solid #2b1a8f; outline-offset: 2px; }
+.hint { margin: 4px 0 0; color: #5a5474; font-size: 16px; }
+.error { margin-top: 20px; padding: 12px 16px; border-radius: 10px; background: #fdebec; color: #a8101f; font-weight: 600; user-select: text; }
+button { width: 100%; min-height: 56px; margin-top: 16px; border: 0; border-radius: 12px; background: #2b1a8f; color: #fff; font: inherit; font-size: 20px; font-weight: 600; cursor: pointer; }
+button.quiet { background: #efedfa; color: #2b1a8f; }
+button:disabled { opacity: .6; cursor: default; }
+[hidden] { display: none; }
+.wait { display: grid; place-items: center; min-height: 100vh; text-align: center; font-size: 22px; }
+.wait img { width: 110px; border-radius: 50%; }

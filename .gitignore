@@ -5,3 +5,7 @@ node_modules/
 *.log
 coverage/
 service-account*.json
+
+desktop/stage/
+desktop/dist/
+desktop/shots/

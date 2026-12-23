@@ -1,0 +1,27 @@
+{
+  "name": "dreamline-paper-checker",
+  "productName": "Dreamline Paper Checker",
+  "version": "1.0.0",
+  "description": "Dreamline Achiever Academy - Paper Checker",
+  "author": "Dreamline Achiever Academy",
+  "private": true,
+  "type": "module",
+  "main": "app/main.js",
+  "scripts": {
+    "prepare-app": "node prepare.js",
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "in.dreamlineachiever.paperchecker",
+    "files": ["app/**"],
+    "extraResources": [{ "from": "stage", "to": ".", "filter": ["**/*"] }],
+    "win": { "icon": "../assets/logo.ico" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "artifactName": "Dreamline-Paper-Checker-Setup.exe" }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  }
+}

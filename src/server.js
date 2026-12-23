@@ -24,12 +24,12 @@ try {
     console.log(`\nBackend is running on port ${env.PORT}. Keep this window open.\n`);
   });
   server.requestTimeout = 15 * 60_000; // time for a big file on a slow connection
-  for (const signal of ['SIGINT', 'SIGTERM']) {
-    process.once(signal, () => {
-      server.close();
-      stopJobs().then(() => mongoose.disconnect()).finally(() => process.exit(0));
-    });
-  }
+  const stop = () => {
+    server.close();
+    stopJobs().then(() => mongoose.disconnect()).finally(() => process.exit(0));
+  };
+  // "disconnect" is sent when the Windows app that started this server is closed.
+  for (const signal of ['SIGINT', 'SIGTERM', 'disconnect']) process.once(signal, stop);
 } catch (err) {
   console.error(`\n${err.message}\n`);
   process.exit(1);

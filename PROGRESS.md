@@ -74,6 +74,10 @@ To check on the live server: HTTPS, and the visitor address behind the hosting s
 - Memory measured: up to 0.8 GB with a 46 MB scanned PDF, so the server needs at least 1 GB
 - Not done: nothing was bought or put online, and no hosting service was tested
 
+## Windows program
+- `desktop/`: own window, settings form, encrypted settings, same backend and screens
+- Built, installed and tested by GitHub on Windows (`.github/workflows/windows-app.yml`)
+
 ## To confirm with real papers
 - Quality of checking on real handwriting, in English and Hindi, and the real cost per student
 - Blur limits (set with computer-made sample pages)
