@@ -14,12 +14,16 @@ const rl = createInterface({ input: process.stdin, output: process.stdout });
 console.log('\nYour answers are saved only in the .env file on this computer.\n');
 const uri = (await rl.question('1. Paste the MongoDB address, with your real password in it: ')).trim();
 const admin = (await rl.question('2. Admin email: ')).trim();
+const key = (await rl.question('3. Checking key from platform.claude.com (press Enter to add it later): ')).trim();
 rl.close();
 
 const values = {
   MONGODB_URI: uri,
   SIGNUP_SECRET: randomBytes(9).toString('base64url'),
   ADMIN_EMAIL: admin,
+  ANTHROPIC_API_KEY: key,
+  CHECK_MODELS: 'claude-sonnet-5-6,claude-opus-5-6',
+  MONTHLY_LIMIT_USD: '25',
   APP_ORIGIN: 'http://localhost:5173',
   FILE_DAYS: '30',
   PORT: '4000',

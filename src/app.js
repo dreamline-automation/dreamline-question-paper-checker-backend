@@ -47,13 +47,13 @@ export function createApp(env) {
     }),
   );
   api.use(sameOriginOnly(env));
-  api.use(express.json({ limit: '100kb' }));
+  api.use(express.json({ limit: '1mb' }));
   api.use(cookieParser());
 
   api.use('/auth', publicAuthRoutes(env));
   api.use(requireLogin(env)); // everything below this line needs login
   api.use('/auth', accountRoutes(env));
-  api.use('/admin', adminRoutes());
+  api.use('/admin', adminRoutes(env));
   api.use('/tests', testRoutes(env));
   api.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Not found.')));
 

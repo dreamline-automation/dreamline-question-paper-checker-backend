@@ -13,7 +13,7 @@ try {
         'Check MONGODB_URI in .env, and check that MongoDB Atlas > Network Access allows your internet address.',
     );
   });
-  const stopJobs = startJobs();
+  const stopJobs = startJobs(env);
   const server = app.listen(env.PORT, (err) => {
     if (err) {
       console.error(err.code === 'EADDRINUSE' ? `Port ${env.PORT} is already in use. Close the other window first.` : err);

@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import { Page } from '../models/Page.js';
-import { Test } from '../models/Test.js';
 import { Upload } from '../models/Upload.js';
 import { AppError } from '../services/errors.js';
 import { deleteFile, readFile, saveFile } from '../services/files.js';
@@ -95,7 +94,5 @@ export async function processNextUpload() {
       await Upload.updateOne({ _id: upload._id }, { status: 'waiting', availableAt: new Date(Date.now() + wait) });
     }
   }
-  // Pages finished after the teacher confirmed the students must be confirmed again.
-  if (upload.kind === 'answers') await Test.updateOne({ _id: upload.test }, { studentsConfirmed: false });
   return true;
 }

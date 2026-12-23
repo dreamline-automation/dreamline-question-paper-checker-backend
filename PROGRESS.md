@@ -3,8 +3,8 @@
 | Phase | Status |
 |---|---|
 | 1. Signup and login | Done |
-| 2. Upload | Built and tested, waiting for owner's OK |
-| 3. Checking | Not started |
+| 2. Upload | Done |
+| 3. Checking | Built and tested with a pretend service; first real check still to do |
 | 4. Review and report | Not started |
 | 5. Google Sheet | Not started |
 | 6. Security testing | Not started |
@@ -26,9 +26,23 @@
 - Files are private to the teacher and admin, and deleted after `FILE_DAYS` days
 - Tests cover damaged, wrong-type, oversized and interrupted uploads
 
-## Left for Phase 3
-- Suggesting the grouping by reading names, and warning about cut pages or unclear handwriting
-- Blur limits were set with computer-made sample pages; check them with real answer sheets
+## Phase 3
+- The paper is read and solved without the key, then compared with the key; differences are shown to the teacher
+- Teacher corrects and confirms questions, answers, marks and choices before checking can start
+- Pages are grouped by student as a suggestion; warnings for unclear, cut and turned pages
+- Step marks, other correct methods, repeated answers, crossed-out work, choices and extra attempts
+- All marks, limits, totals and percentages are calculated in `src/services/score.js`, never by the checking service
+- Saved after every 8 questions; Try Again continues from there; finished work is never paid for twice
+- Busy: retries with longer waits, then the next model. Wrong key or no credit: stops at once and tells the admin
+- Monthly limit and the cost of each check are on the admin's "Cost and problems" screen
+
+## To confirm with real papers
+- Quality of checking on real handwriting, in English and Hindi, and the real cost per student
+- Blur limits (set with computer-made sample pages)
+
+## Rules used (the teacher can change these per student in Phase 4)
+- Same question answered twice: the first answer that is not crossed out counts
+- Too many choice questions answered: the ones written first count
 
 ## Decisions
 - Uploaded files will be kept privately in MongoDB and deleted after 30 days

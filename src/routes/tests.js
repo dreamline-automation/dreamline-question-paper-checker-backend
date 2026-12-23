@@ -9,7 +9,9 @@ import { Test } from '../models/Test.js';
 import { KINDS, Upload } from '../models/Upload.js';
 import { AppError } from '../services/errors.js';
 import { deleteFile, readFile, saveFile } from '../services/files.js';
-import { MAX_FILE_BYTES, MAX_PAGES } from '../services/limits.js';
+import { addCheckingRoutes, checkingView, refuseWhileReading } from './checking.js';
+import { Job } from '../models/Job.js';
+import { MAX_FILE_BYTES, MAX_PAGES, MAX_STUDENT_PAGES } from '../services/limits.js';
 
 const { trusted } = mongoose;
 const text = (label, max) => z.string(`Enter the ${label}.`).trim().min(1, `Enter the ${label}.`).max(max, `The ${label} is too long.`);
@@ -69,8 +71,34 @@ function checkedStream() {
 }
 
 const removeFiles = (pages) => Promise.all(pages.flatMap((p) => [deleteFile(p.image), deleteFile(p.thumb)]));
-const studentsChanged = (test, kind) =>
-  kind === 'answers' ? Test.updateOne({ _id: test._id }, { studentsConfirmed: false }) : undefined;
+// After pages change, the teacher must confirm again. A changed paper or key must also be read again.
+const pagesChanged = (test, kind) =>
+  Test.updateOne({ _id: test._id }, kind === 'answers' ? { studentsConfirmed: false } : { keyConfirmed: false, $unset: { paper: 1 } });
+
+// Students whose pages did not change keep their finished checking.
+async function saveStudents(test, groups) {
+  const of = { test: test._id };
+  const wanted = groups.map((pages) => pages.map((p) => `${p.id}:${p.rotation}`).join());
+  await Submission.deleteMany({ ...of, pagesKey: trusted({ $nin: wanted }) });
+  // Move old numbers out of the way first, because two students can never share a number.
+  await Submission.updateMany(of, [{ $set: { number: { $subtract: [-1, { $abs: '$number' }] } } }], { updatePipeline: true });
+  const firstOf = (pages, field) => pages.map((p) => p.details?.[field]).find(Boolean);
+  const students = [];
+  for (const [i, pages] of groups.entries()) {
+    students.push(await Submission.findOneAndUpdate(
+      { ...of, pagesKey: wanted[i] },
+      {
+        $set: { number: i + 1 },
+        $setOnInsert: {
+          pages: pages.map((p) => p._id),
+          details: Object.fromEntries(['name', 'className', 'subject', 'testNumber'].map((f) => [f, firstOf(pages, f)])),
+        },
+      },
+      { upsert: true, returnDocument: 'after' },
+    ));
+  }
+  return students;
+}
 
 export function testRoutes(env) {
   const router = Router();
@@ -108,16 +136,16 @@ export function testRoutes(env) {
 
   router.get('/:id', async (req, res) => {
     const of = { test: req.test._id };
-    const [uploads, pages, students] = await Promise.all([
+    const [uploads, pages, checking] = await Promise.all([
       Upload.find({ ...of, status: trusted({ $ne: 'done' }) }).sort({ position: 1 }),
       Page.find(of).sort({ kind: 1, order: 1 }),
-      Submission.find(of).sort({ number: 1 }),
+      checkingView(req.test, req.user),
     ]);
     res.json({
       test: req.test.toPublic(),
       uploads: uploads.map((u) => u.toPublic()),
       pages: pages.map((p) => p.toPublic()),
-      students: req.test.studentsConfirmed ? students.map((s) => s.toPublic()) : [],
+      ...checking,
     });
   });
 
@@ -126,6 +154,7 @@ export function testRoutes(env) {
     // Uploads go first, so background work stops adding pages.
     const uploads = await Upload.find(of);
     await Upload.deleteMany(of);
+    await Job.deleteMany(of);
     await Promise.all(uploads.map((u) => deleteFile(u.original)));
     await removeFiles(await Page.find(of));
     await Page.deleteMany(of);
@@ -149,6 +178,7 @@ export function testRoutes(env) {
       throw new AppError(400, 'TOO_MANY_PAGES', `You can upload up to ${MAX_PAGES[input.kind]} pages here.`);
     }
 
+    await refuseWhileReading(req.test, input.kind);
     const { uploadCount } = await Test.findByIdAndUpdate(req.test._id, { $inc: { uploadCount: 1 } }, { returnDocument: 'after' });
     const expiresAt = new Date(Date.now() + env.FILE_DAYS * 24 * 60 * 60_000);
     const body = checkedStream();
@@ -164,7 +194,7 @@ export function testRoutes(env) {
       startsStudent: input.kind === 'answers' && input.newStudent === '1',
       expiresAt,
     });
-    await studentsChanged(req.test, input.kind);
+    await pagesChanged(req.test, input.kind);
     res.status(201).json({ upload: upload.toPublic() });
   });
 
@@ -182,15 +212,19 @@ export function testRoutes(env) {
   router.patch('/:id/pages/:pageId', async (req, res) => {
     const input = validate(pageSchema, req.body);
     const page = await loadPage(req);
+    await refuseWhileReading(req.test, page.kind);
     Object.assign(page, input);
+    if (input.startsStudent !== undefined) page.groupedByTeacher = true;
+    if (input.rotation !== undefined) page.warnings = page.warnings.filter((w) => w !== 'sideways');
     await page.save();
-    if (input.startsStudent !== undefined) await studentsChanged(req.test, page.kind);
+    await pagesChanged(req.test, page.kind);
     res.json({ page: page.toPublic() });
   });
 
   router.delete('/:id/pages/:pageId', async (req, res) => {
     const page = await loadPage(req);
-    await studentsChanged(req.test, page.kind);
+    await refuseWhileReading(req.test, page.kind);
+    await pagesChanged(req.test, page.kind);
     if (page.startsStudent) {
       // The next page takes over as the first page, so two students are not joined by mistake.
       await Page.findOneAndUpdate(
@@ -211,7 +245,8 @@ export function testRoutes(env) {
     if (ids.length !== known.size || new Set(ids).size !== ids.length || !ids.every((i) => known.has(i))) {
       throw new AppError(409, 'CHANGED', 'The pages have changed. Please check them and try again.');
     }
-    await studentsChanged(req.test, kind);
+    await refuseWhileReading(req.test, kind);
+    await pagesChanged(req.test, kind);
     if (ids.length) {
       await Page.bulkWrite(ids.map((_id, order) => ({
         updateOne: { filter: { _id: new mongoose.Types.ObjectId(_id) }, update: { $set: { order } } },
@@ -241,12 +276,16 @@ export function testRoutes(env) {
     if (JSON.stringify(groups) !== JSON.stringify(actual)) {
       throw new AppError(409, 'CHANGED', 'The pages have changed. Please check them and try again.');
     }
+    if (actual.some((g) => g.length > MAX_STUDENT_PAGES)) {
+      throw new AppError(400, 'TOO_MANY_PAGES', `One student can have up to ${MAX_STUDENT_PAGES} pages. Please check the grouping.`);
+    }
+    await refuseWhileReading(req.test, 'answers');
     await Test.updateOne({ _id: req.test._id }, { studentsConfirmed: false });
-    await Submission.deleteMany(of);
-    const students = await Submission.insertMany(actual.map((p, i) => ({ ...of, number: i + 1, pages: p })));
+    const students = await saveStudents(req.test, actual.map((ids) => ids.map((i) => answers.find((p) => p.id === i))));
     await Test.updateOne({ _id: req.test._id }, { studentsConfirmed: true });
     res.json({ students: students.map((s) => s.toPublic()) });
   });
 
+  addCheckingRoutes(router);
   return router;
 }

@@ -62,6 +62,20 @@ In GitHub Desktop choose each repository and click **Fetch origin**, then **Pull
 All settings are in `.env`, and `.env.example` explains each one. Never share `.env` or upload it to GitHub.
 To change the signup code, edit `SIGNUP_SECRET`, save, and start the backend again.
 
+## Checking key
+
+1. Open https://platform.claude.com, make an account and add a small credit in **Billing**.
+2. In **API keys**, create a key and copy it.
+3. In the backend window run this and paste the key. It is tested for free and saved in `.env`:
+
+   ```bash
+   npm run set-key
+   ```
+
+`MONTHLY_LIMIT_USD` in `.env` is the most that can be spent in a month (a few papers already being checked can go
+slightly over it). For a second safety net, also set a spend limit in the Billing page. If prices change, update
+`src/services/usage.js`.
+
 ## Tests
 
 ```bash

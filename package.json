@@ -8,11 +8,13 @@
   },
   "scripts": {
     "setup": "node scripts/setup.js",
+    "set-key": "node --env-file=.env scripts/set-key.js",
     "dev": "node --env-file=.env --watch src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@napi-rs/canvas": "^1.2.1",
     "@node-rs/argon2": "^2.2.2",
     "cookie-parser": "^1.4.7",
