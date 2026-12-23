@@ -1,0 +1,28 @@
+import mongoose from 'mongoose';
+import { createApp } from './app.js';
+import { connectDb } from './config/db.js';
+import { loadEnv } from './config/env.js';
+
+try {
+  const env = loadEnv();
+  const app = createApp(env);
+  await connectDb(env.MONGODB_URI).catch((err) => {
+    throw new Error(
+      `Could not connect to the database (${err.name}).\n` +
+        'Check MONGODB_URI in .env, and check that MongoDB Atlas > Network Access allows your internet address.',
+    );
+  });
+  const server = app.listen(env.PORT, (err) => {
+    if (err) {
+      console.error(err.code === 'EADDRINUSE' ? `Port ${env.PORT} is already in use. Close the other window first.` : err);
+      process.exit(1);
+    }
+    console.log(`\nBackend is running on port ${env.PORT}. Keep this window open.\n`);
+  });
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => server.close(() => mongoose.disconnect().then(() => process.exit(0))));
+  }
+} catch (err) {
+  console.error(`\n${err.message}\n`);
+  process.exit(1);
+}

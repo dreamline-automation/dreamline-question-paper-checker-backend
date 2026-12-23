@@ -1,0 +1,70 @@
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
+import mongoose from 'mongoose';
+import { pinoHttp } from 'pino-http';
+import { requireLogin, sameOriginOnly } from './middleware/security.js';
+import { adminRoutes } from './routes/admin.js';
+import { accountRoutes, publicAuthRoutes } from './routes/auth.js';
+import { AppError } from './services/errors.js';
+
+export function createApp(env) {
+  const app = express();
+  app.set('trust proxy', env.TRUST_PROXY);
+  app.use(helmet());
+  if (env.NODE_ENV !== 'test') {
+    app.use(
+      pinoHttp({
+        // Logs never contain cookies, passwords or form data.
+        serializers: {
+          req: (r) => ({ id: r.id, method: r.method, url: r.url }),
+          res: (r) => ({ statusCode: r.statusCode }),
+        },
+      }),
+    );
+  }
+
+  app.get('/healthz', (_req, res) => {
+    const ok = mongoose.connection.readyState === 1;
+    res.status(ok ? 200 : 503).json({ ok });
+  });
+
+  // No CORS headers are sent, so other websites cannot read anything from this API.
+  const api = express.Router();
+  api.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  api.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: 300,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      handler: (_req, _res, next) => next(new AppError(429, 'TOO_MANY', 'Too many requests. Please wait a minute.')),
+    }),
+  );
+  api.use(sameOriginOnly(env));
+  api.use(express.json({ limit: '100kb' }));
+  api.use(cookieParser());
+
+  api.use('/auth', publicAuthRoutes(env));
+  api.use(requireLogin(env)); // everything below this line needs login
+  api.use('/auth', accountRoutes(env));
+  api.use('/admin', adminRoutes());
+  api.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Not found.')));
+
+  app.use('/api', api);
+
+  app.use((err, req, res, _next) => {
+    if (err instanceof AppError) return res.status(err.status).json({ code: err.code, message: err.message });
+    if (err.expose && err.status < 500) {
+      return res.status(err.status).json({ code: 'BAD_REQUEST', message: 'The information sent was not correct.' });
+    }
+    if (req.log) req.log.error(err);
+    else console.error(err);
+    res.status(500).json({ code: 'SERVER', message: 'Something went wrong. Please try again.' });
+  });
+  return app;
+}
