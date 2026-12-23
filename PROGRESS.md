@@ -7,8 +7,8 @@
 | 3. Checking | Built and tested with a pretend service; first real check still to do |
 | 4. Review and report | Done |
 | 5. Google Sheet | Built; first run with the owner's real sheet not confirmed yet |
-| 6. Security testing | Done, waiting for owner's OK |
-| 7. Deployment | Not started |
+| 6. Security testing | Done |
+| 7. Deployment | Ready, not online (owner's decision). Steps are in GOING-LIVE.md |
 
 ## Phase 1
 - Signup with secret code; admin email becomes admin; teachers wait for approval
@@ -66,7 +66,13 @@ Problems found by attacking the app, all fixed and covered by `tests/security.te
 10. On a computer at home, others on the same Wi-Fi could reach the backend
 Already safe: access to other teachers' data, requests from other websites, database commands in place of text, web code
 in student papers, harmful files, changed cookies, secrets in the code history, known weak packages (0 found).
-Left for Phase 7: HTTPS, security headers of the website itself, and the visitor address behind the hosting service.
+To check on the live server: HTTPS, and the visitor address behind the hosting service (GOING-LIVE.md, Step 4).
+
+## Phase 7
+- The backend also serves the finished website from `web`, so one server and one address are enough
+- Strict browser safety rules (only the app's own files can load); whole flow tested in a browser this way
+- Memory measured: up to 0.8 GB with a 46 MB scanned PDF, so the server needs at least 1 GB
+- Not done: nothing was bought or put online, and no hosting service was tested
 
 ## To confirm with real papers
 - Quality of checking on real handwriting, in English and Hindi, and the real cost per student

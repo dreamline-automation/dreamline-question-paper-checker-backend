@@ -117,6 +117,10 @@ Both give a new password. The app then asks the person to choose their own.
 - Run `npm audit` once a month in both folders. It should say "found 0 vulnerabilities".
 - Student files may use up to `STORAGE_LIMIT_MB` (400 MB, for the free MongoDB plan). Raise it only with a bigger plan.
 
+## Putting the app online
+
+Follow [GOING-LIVE.md](GOING-LIVE.md).
+
 ## Reports
 
 The logo is `assets/logo.png` and the fonts are in `assets/fonts`. To change the logo, replace that file with a square

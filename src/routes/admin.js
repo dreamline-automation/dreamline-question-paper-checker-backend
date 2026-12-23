@@ -58,6 +58,8 @@ export function adminRoutes(env) {
   });
 
   router.get('/usage', async (req, res) => {
+    // If this is not the admin's own internet address, TRUST_PROXY is wrong and the login limits do not work well.
+    const visitor = req.ip;
     const [stored, spent, recent, failed, sheet] = await Promise.all([
       storedBytes(),
       spentThisMonth(),
@@ -67,6 +69,7 @@ export function adminRoutes(env) {
     ]);
     const testName = (t) => (t ? `Class ${t.className}, ${t.subject}, Test ${t.testNumber}` : 'Deleted test');
     res.json({
+      visitor,
       storedMb: Math.round(stored / MB),
       storageLimitMb: env.STORAGE_LIMIT_MB,
       spentUsd: spent,
