@@ -5,8 +5,8 @@
 | 1. Signup and login | Done |
 | 2. Upload | Done |
 | 3. Checking | Built and tested with a pretend service; first real check still to do |
-| 4. Review and report | Built and tested, waiting for owner's OK |
-| 5. Google Sheet | Not started |
+| 4. Review and report | Done |
+| 5. Google Sheet | Built and tested with a stand-in, waiting for owner's sheet |
 | 6. Security testing | Not started |
 | 7. Deployment | Not started |
 
@@ -43,6 +43,14 @@
 - One result per student per test (same teacher, class, subject, test number, name and roll number), even when the test is made again
 - PDF report made on demand by `src/services/report.js`, with Hindi and maths symbols; it is never stored on a public link
 - Past results: search by name, class, subject and test number. Results stay after the uploaded pages are deleted
+
+## Phase 5
+- Approved results are saved in MongoDB first, then sent to the "Paper Checker" tab of the Google Sheet
+- Rows are found by "Result ID", so approving again updates the old row; a deleted and remade result uses its old row
+- If Google fails, results wait and are sent again after 1, 2, 4 ... up to 60 minutes; the admin can press Try Again
+- Text is written as plain text, so nothing typed by a student can run as a formula
+- Results approved before the sheet was connected are added as soon as it is connected
+- Tested with a stand-in for Google; the first run with the owner's real sheet is still to do
 
 ## To confirm with real papers
 - Quality of checking on real handwriting, in English and Hindi, and the real cost per student

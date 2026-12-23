@@ -76,6 +76,28 @@ To change the signup code, edit `SIGNUP_SECRET`, save, and start the backend aga
 slightly over it). For a second safety net, also set a spend limit in the Billing page. If prices change, update
 `src/services/usage.js`.
 
+## Google Sheet
+
+You need this only once.
+
+1. Make a new Google Sheet and copy its link.
+2. Open https://console.cloud.google.com, sign in, and create a project (for example "Paper Checker").
+3. Open https://console.cloud.google.com/apis/library/sheets.googleapis.com, choose that project and press **Enable**.
+4. Open https://console.cloud.google.com/iam-admin/serviceaccounts and press **Create service account**. Give it any name,
+   press **Create and continue**, then **Done**. It needs no role.
+5. Click the new account, then **Keys > Add key > Create new key > JSON > Create**. A file is downloaded. It is secret.
+6. In the backend window run this and follow the questions. It tests everything before it saves:
+
+   ```bash
+   npm run set-sheet
+   ```
+
+7. Delete the downloaded file and empty the bin.
+
+Results go to the "Paper Checker" tab, one row for each student and test. Approving again updates the same row. You can
+sort rows, move columns and add your own columns. Do not change the headings, and keep the "Result ID" column (you may
+hide it). Problems are shown to the admin on the "Cost and problems" screen.
+
 ## Reports
 
 The logo is `assets/logo.png` and the fonts are in `assets/fonts`. To change the logo, replace that file with a square

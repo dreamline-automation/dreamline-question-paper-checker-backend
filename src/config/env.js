@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+const optional = z.string().trim().optional().transform((v) => v || undefined);
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -7,11 +8,14 @@ const schema = z.object({
   SIGNUP_SECRET: z.string().min(12, 'must have at least 12 characters'),
   ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email('must be a valid email')),
   APP_ORIGIN: z.url('must be a web address').transform((u) => new URL(u).origin),
-  ANTHROPIC_API_KEY: z.string().trim().optional().transform((v) => v || undefined),
+  ANTHROPIC_API_KEY: optional,
   CHECK_MODELS: z.string().default('claude-sonnet-5-6,claude-opus-5-6')
     .transform((v) => v.split(',').map((m) => m.trim()).filter(Boolean))
     .pipe(z.array(z.string()).min(1, 'needs at least one name')),
   MONTHLY_LIMIT_USD: z.coerce.number().positive().default(25),
+  GOOGLE_SHEET_ID: optional,
+  GOOGLE_SERVICE_ACCOUNT_EMAIL: optional,
+  GOOGLE_PRIVATE_KEY: optional,
   FILE_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });

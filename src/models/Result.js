@@ -1,5 +1,9 @@
 import mongoose from 'mongoose';
 
+const plain = (s) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+// Class, subject, test number, name and roll number say which student and test this is.
+export const studentKey = (d) => JSON.stringify([d.className, d.subject, d.testNumber, d.name, d.rollNo].map(plain));
+
 // The approved result of one student in one test. It is a full copy, so it stays correct
 // after the uploaded pages are deleted.
 const schema = new mongoose.Schema(
@@ -31,10 +35,12 @@ const schema = new mongoose.Schema(
     }],
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     approvedAt: { type: Date, required: true },
+    sheetSaved: { type: Boolean, default: false }, // is this version in the Google Sheet?
   },
   { timestamps: true },
 );
 schema.index({ owner: 1, studentKey: 1 }, { unique: true });
+schema.index({ sheetSaved: 1, approvedAt: 1 });
 schema.index({ submission: 1 }, { unique: true });
 schema.index({ owner: 1, approvedAt: -1 });
 

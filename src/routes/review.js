@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { validate } from '../middleware/security.js';
 import { AuditLog } from '../models/AuditLog.js';
-import { Result } from '../models/Result.js';
+import { Result, studentKey } from '../models/Result.js';
 import { Submission } from '../models/Submission.js';
 import { AppError } from '../services/errors.js';
 import { scoreSheet, sortAttempts, topicsToImprove } from '../services/score.js';
@@ -24,8 +24,6 @@ const detailsSchema = z.object({
   subject: field('subject', 60),
   testNumber: field('test number', 30),
 });
-
-const plain = (s) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
 // Details confirmed by the teacher, or a first suggestion from the answer sheet and the test.
 function detailsOf(student, test) {
@@ -126,8 +124,8 @@ export function addReviewRoutes(router) {
     const score = scoreSheet(req.test.key.toObject(), answers, reviews);
     if (score.needsReview) throw new AppError(400, 'REVIEW_FIRST', 'Please go through the questions marked in yellow first.');
 
-    const studentKey = JSON.stringify(['className', 'subject', 'testNumber', 'name', 'rollNo'].map((f) => plain(details[f])));
-    const other = await Result.findOne({ owner: req.test.owner, studentKey });
+    const key = studentKey(details);
+    const other = await Result.findOne({ owner: req.test.owner, studentKey: key });
     if (other && !other.submission.equals(student._id)) {
       if (await Submission.exists({ _id: other.submission })) {
         throw new AppError(409, 'SAME_STUDENT', 'Another student in this test has the same name and roll number. Please add a different roll number.');
@@ -145,7 +143,7 @@ export function addReviewRoutes(router) {
           ...details,
           owner: req.test.owner,
           test: req.test._id,
-          studentKey,
+          studentKey: key,
           total: score.total,
           maximum: score.maximum,
           percentage: score.percentage,
@@ -153,6 +151,7 @@ export function addReviewRoutes(router) {
           rows: score.rows.map(({ label, maxMarks, marks, status, mistake, correctMethod, feedback }) => ({ label, maxMarks, marks, status, mistake, correctMethod, feedback })),
           approvedBy: req.user._id,
           approvedAt,
+          sheetSaved: false,
         },
         { upsert: true, returnDocument: 'after', runValidators: true },
       );

@@ -1,7 +1,9 @@
 import { createAsk } from '../services/ask.js';
+import { createSheet, sheetReady } from '../services/sheet.js';
 import { processNextJob } from './checking.js';
 import { deleteOldFiles } from './cleanup.js';
 import { processNextUpload } from './pages.js';
+import { resultExists, syncSheet } from './sheet.js';
 
 const HOUR = 60 * 60_000;
 const CHECKS_AT_ONCE = 3;
@@ -31,6 +33,11 @@ export function startJobs(env) {
   const ask = createAsk(env);
   const loops = [repeat(processNextUpload)];
   for (let i = 0; i < CHECKS_AT_ONCE; i++) loops.push(repeat(() => processNextJob(ask, stop.signal)));
+
+  if (sheetReady(env)) {
+    const sheet = createSheet(env, { stillExists: resultExists });
+    loops.push(repeat(() => syncSheet(sheet)));
+  }
 
   const clean = () => deleteOldFiles().catch((err) => console.error('Deleting old files failed, will try again:', err));
   clean();
