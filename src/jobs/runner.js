@@ -31,7 +31,7 @@ function repeat(work) {
 export function startJobs(env) {
   const stop = new AbortController();
   const ask = createAsk(env);
-  const loops = [repeat(processNextUpload)];
+  const loops = [repeat(() => processNextUpload(env))];
   for (let i = 0; i < CHECKS_AT_ONCE; i++) loops.push(repeat(() => processNextJob(ask, stop.signal)));
 
   if (sheetReady(env)) {

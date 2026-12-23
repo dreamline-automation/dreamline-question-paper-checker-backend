@@ -6,8 +6,8 @@
 | 2. Upload | Done |
 | 3. Checking | Built and tested with a pretend service; first real check still to do |
 | 4. Review and report | Done |
-| 5. Google Sheet | Built and tested with a stand-in, waiting for owner's sheet |
-| 6. Security testing | Not started |
+| 5. Google Sheet | Built; first run with the owner's real sheet not confirmed yet |
+| 6. Security testing | Done, waiting for owner's OK |
 | 7. Deployment | Not started |
 
 ## Phase 1
@@ -51,6 +51,22 @@
 - Text is written as plain text, so nothing typed by a student can run as a formula
 - Results approved before the sheet was connected are added as soon as it is connected
 - Tested with a stand-in for Google; the first run with the owner's real sheet is still to do
+
+## Phase 6
+Problems found by attacking the app, all fixed and covered by `tests/security.test.js`:
+1. One attacker could use up the login limit and lock the owner out
+2. Changing the IPv6 address gave more guesses of the signup code
+3. A stolen password could not be changed; now there is Change password, Forgot password (admin) and `npm run reset-password`
+4. Student names typed in search were written in the server log
+5. Pieces of a student file stayed in the database if the server stopped during an upload
+6. Uploads could fill the database, which would also stop saving marks
+7. A very long report could freeze the server for about 8 seconds
+8. Broken addresses and hidden characters gave a server error
+9. A PDF could contain a giant picture; now there is a limit
+10. On a computer at home, others on the same Wi-Fi could reach the backend
+Already safe: access to other teachers' data, requests from other websites, database commands in place of text, web code
+in student papers, harmful files, changed cookies, secrets in the code history, known weak packages (0 found).
+Left for Phase 7: HTTPS, security headers of the website itself, and the visitor address behind the hosting service.
 
 ## To confirm with real papers
 - Quality of checking on real handwriting, in English and Hindi, and the real cost per student

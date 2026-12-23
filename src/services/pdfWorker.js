@@ -11,6 +11,7 @@ try {
     data: new Uint8Array(workerData),
     isEvalSupported: false,
     enableXfa: false,
+    maxImageSize: 120_000_000, // a small file cannot open into a giant picture
     stopAtErrors: false,
     cMapUrl: asset('cmaps'),
     cMapPacked: true,

@@ -4,26 +4,26 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import mongoose from 'mongoose';
 import { pinoHttp } from 'pino-http';
-import { requireLogin, sameOriginOnly } from './middleware/security.js';
+import { requireLogin, requireOwnPassword, sameOriginOnly } from './middleware/security.js';
 import { adminRoutes } from './routes/admin.js';
 import { accountRoutes, publicAuthRoutes } from './routes/auth.js';
 import { resultRoutes } from './routes/results.js';
 import { testRoutes } from './routes/tests.js';
 import { AppError } from './services/errors.js';
 
-export function createApp(env) {
+export function createApp(env, logTo) {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   if (env.NODE_ENV !== 'test') {
     app.use(
       pinoHttp({
-        // Logs never contain cookies, passwords or form data.
+        // Logs never contain cookies, passwords, form data or searched names.
         serializers: {
-          req: (r) => ({ id: r.id, method: r.method, url: r.url }),
+          req: (r) => ({ id: r.id, method: r.method, url: r.url.split('?')[0] }),
           res: (r) => ({ statusCode: r.statusCode }),
         },
-      }),
+      }, logTo),
     );
   }
 
@@ -54,6 +54,7 @@ export function createApp(env) {
   api.use('/auth', publicAuthRoutes(env));
   api.use(requireLogin(env)); // everything below this line needs login
   api.use('/auth', accountRoutes(env));
+  api.use(requireOwnPassword);
   api.use('/admin', adminRoutes(env));
   api.use('/tests', testRoutes(env));
   api.use('/results', resultRoutes());
@@ -63,7 +64,7 @@ export function createApp(env) {
 
   app.use((err, req, res, _next) => {
     if (err instanceof AppError) return res.status(err.status).json({ code: err.code, message: err.message });
-    if (err.expose && err.status < 500) {
+    if (err.status >= 400 && err.status < 500) {
       return res.status(err.status).json({ code: 'BAD_REQUEST', message: 'The information sent was not correct.' });
     }
     if (req.log) req.log.error(err);

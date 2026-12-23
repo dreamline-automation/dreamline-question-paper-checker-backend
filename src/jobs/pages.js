@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { Page } from '../models/Page.js';
 import { Upload } from '../models/Upload.js';
 import { AppError } from '../services/errors.js';
-import { deleteFile, readFile, saveFile } from '../services/files.js';
+import { checkStorage, deleteFile, MB, readFile, saveFile } from '../services/files.js';
 import { preparePage } from '../services/images.js';
 import { MAX_PAGES } from '../services/limits.js';
 import { openPdf } from '../services/pdf.js';
@@ -47,7 +47,9 @@ async function addPage(upload, number, input) {
   }
 }
 
-async function splitIntoPages(upload) {
+const PAGE_BYTES = 0.4 * MB; // about how much one finished page needs
+
+async function splitIntoPages(upload, env) {
   const original = await readFile(upload.original);
   if (upload.fileType === 'image') {
     await checkRoom(upload, 1);
@@ -57,6 +59,7 @@ async function splitIntoPages(upload) {
   const pdf = await openPdf(original);
   try {
     await checkRoom(upload, pdf.pageCount);
+    if (env && !upload.pagesDone) await checkStorage(env, pdf.pageCount * PAGE_BYTES);
     await Upload.updateOne({ _id: upload._id }, { pageCount: pdf.pageCount });
     const saved = new Set(await Page.distinct('uploadPage', { upload: upload._id }));
     // A page the teacher already deleted must not come back after a restart.
@@ -76,12 +79,12 @@ async function checkRoom(upload, adding) {
 }
 
 // Handles one waiting file. Returns false when there is nothing to do.
-export async function processNextUpload() {
+export async function processNextUpload(env) {
   const upload = await claim();
   if (!upload) return false;
   try {
     if (upload.tries > MAX_TRIES) throw new AppError(400, 'FAILED', 'This file could not be opened. Please upload it again.');
-    await splitIntoPages(upload);
+    await splitIntoPages(upload, env);
     await Upload.updateOne({ _id: upload._id }, { status: 'done' });
     await deleteFile(upload.original);
   } catch (err) {

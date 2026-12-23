@@ -26,6 +26,7 @@ const values = {
   MONTHLY_LIMIT_USD: '25',
   APP_ORIGIN: 'http://localhost:5173',
   FILE_DAYS: '30',
+  STORAGE_LIMIT_MB: '400',
   PORT: '4000',
   NODE_ENV: 'development',
   TRUST_PROXY: '0',

@@ -98,6 +98,25 @@ Results go to the "Paper Checker" tab, one row for each student and test. Approv
 sort rows, move columns and add your own columns. Do not change the headings, and keep the "Result ID" column (you may
 hide it). Problems are shown to the admin on the "Cost and problems" screen.
 
+## Forgotten password
+
+- A teacher forgot it: the admin opens **Teachers** and presses **Forgot password**.
+- The admin forgot it: run this in the backend window and type the admin's email:
+
+  ```bash
+  npm run reset-password
+  ```
+
+Both give a new password. The app then asks the person to choose their own.
+
+## Security
+
+- `tests/security.test.js` attacks the app in many ways. Run `npm test` after every change.
+- If a secret was ever shown to someone, replace it: make a new key, then run `npm run set-key` or `npm run set-sheet`.
+  For the signup code, change `SIGNUP_SECRET` in `.env` (at least 12 characters) and start the backend again.
+- Run `npm audit` once a month in both folders. It should say "found 0 vulnerabilities".
+- Student files may use up to `STORAGE_LIMIT_MB` (400 MB, for the free MongoDB plan). Raise it only with a bigger plan.
+
 ## Reports
 
 The logo is `assets/logo.png` and the fonts are in `assets/fonts`. To change the logo, replace that file with a square

@@ -8,7 +8,7 @@ import { Submission } from '../models/Submission.js';
 import { Test } from '../models/Test.js';
 import { KINDS, Upload } from '../models/Upload.js';
 import { AppError } from '../services/errors.js';
-import { deleteFile, readFile, saveFile } from '../services/files.js';
+import { checkStorage, deleteFile, readFile, saveFile } from '../services/files.js';
 import { addReviewRoutes } from './review.js';
 import { addCheckingRoutes, checkingView, refuseWhileReading } from './checking.js';
 import { Job } from '../models/Job.js';
@@ -179,6 +179,7 @@ export function testRoutes(env) {
       throw new AppError(400, 'TOO_MANY_PAGES', `You can upload up to ${MAX_PAGES[input.kind]} pages here.`);
     }
 
+    await checkStorage(env, Number(req.get('content-length')) || 0);
     await refuseWhileReading(req.test, input.kind);
     const { uploadCount } = await Test.findByIdAndUpdate(req.test._id, { $inc: { uploadCount: 1 } }, { returnDocument: 'after' });
     const expiresAt = new Date(Date.now() + env.FILE_DAYS * 24 * 60 * 60_000);

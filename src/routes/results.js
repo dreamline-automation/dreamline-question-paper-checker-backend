@@ -4,9 +4,9 @@ import { validate } from '../middleware/security.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Result } from '../models/Result.js';
 import { AppError } from '../services/errors.js';
-import { createReport } from '../services/report.js';
+import { makeReport } from '../services/reportFile.js';
 
-const word = z.string().trim().max(80, 'The search text is too long.').default('');
+const word = z.string().trim().max(80, 'The search text is too long.').regex(/^\P{Cc}*$/u, 'The search text is not correct.').default('');
 const searchSchema = z.object({ name: word, className: word, subject: word, testNumber: word });
 const PAGE = 50;
 
@@ -35,7 +35,7 @@ export function resultRoutes() {
   router.get('/:id/report', async (req, res) => {
     const result = await load(req);
     const name = `${result.name} - ${result.subject} - Test ${result.testNumber}`.replace(/[^\p{L}\p{M}\p{N} ._-]/gu, ' ').slice(0, 120);
-    res.attachment(`${name}.pdf`).type('application/pdf').send(createReport(result));
+    res.attachment(`${name}.pdf`).type('application/pdf').send(await makeReport(result));
   });
 
   router.delete('/:id', async (req, res) => {

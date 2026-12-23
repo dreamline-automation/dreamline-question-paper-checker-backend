@@ -14,6 +14,9 @@ export const requireLogin = (env) => async (req, _res, next) => {
   next();
 };
 
+export const requireOwnPassword = (req, _res, next) =>
+  next(req.user.mustChangePassword ? new AppError(403, 'NEW_PASSWORD', 'Please choose your own password first.') : undefined);
+
 export const requireAdmin = (req, _res, next) =>
   next(req.user.role === 'admin' ? undefined : new AppError(403, 'ADMIN_ONLY', 'Only the admin can do this.'));
 

@@ -44,7 +44,7 @@ describe('signup', () => {
   });
   it('stores only a password hash and never returns it', async () => {
     const res = await signup();
-    expect(JSON.stringify(res.body)).not.toMatch(/password|argon/i);
+    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|long-password|argon/i);
     const saved = await User.findOne().select('+passwordHash');
     expect(saved.passwordHash).toMatch(/^\$argon2id\$/);
   });

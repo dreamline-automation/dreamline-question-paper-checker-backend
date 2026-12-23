@@ -14,13 +14,16 @@ try {
     );
   });
   const stopJobs = startJobs(env);
-  const server = app.listen(env.PORT, (err) => {
+  // On your own computer, other people on the same Wi-Fi cannot open the backend.
+  const host = env.NODE_ENV === 'production' ? undefined : '127.0.0.1';
+  const server = app.listen(env.PORT, host, (err) => {
     if (err) {
       console.error(err.code === 'EADDRINUSE' ? `Port ${env.PORT} is already in use. Close the other window first.` : err);
       process.exit(1);
     }
     console.log(`\nBackend is running on port ${env.PORT}. Keep this window open.\n`);
   });
+  server.requestTimeout = 15 * 60_000; // time for a big file on a slow connection
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
       server.close();

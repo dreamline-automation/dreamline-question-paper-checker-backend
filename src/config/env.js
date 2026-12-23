@@ -16,6 +16,7 @@ const schema = z.object({
   GOOGLE_SHEET_ID: optional,
   GOOGLE_SERVICE_ACCOUNT_EMAIL: optional,
   GOOGLE_PRIVATE_KEY: optional,
+  STORAGE_LIMIT_MB: z.coerce.number().positive().default(400),
   FILE_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
