@@ -100,6 +100,8 @@ describe('uploading', () => {
         headers: { Origin: ORIGIN, Cookie: cookie, 'Content-Type': 'application/octet-stream' },
       }, (res) => { res.resume(); resolve(res.statusCode); });
       req.on('error', () => resolve('stopped'));
+      // A refused upload may break the connection while this side is still sending.
+      req.on('socket', (socket) => socket.on('error', () => {}));
       req.write('%PDF-1.7');
       let sent = 0;
       const more = () => {

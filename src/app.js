@@ -48,7 +48,8 @@ export function createApp(env, logTo) {
 
   // No CORS headers are sent, so other websites cannot read anything from this API.
   const api = express.Router();
-  api.use((_req, res, next) => {
+  api.use((req, res, next) => {
+    if (!req.ip) return res.destroy(); // the visitor has already gone
     res.set('Cache-Control', 'no-store');
     next();
   });
