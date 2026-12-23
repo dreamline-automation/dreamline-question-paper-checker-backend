@@ -43,7 +43,7 @@ export function createApp(env, logTo) {
 
   app.get('/healthz', (_req, res) => {
     const ok = mongoose.connection.readyState === 1;
-    res.status(ok ? 200 : 503).json({ ok });
+    res.status(ok ? 200 : 503).json({ ok, address: env.APP_ORIGIN });
   });
 
   // No CORS headers are sent, so other websites cannot read anything from this API.

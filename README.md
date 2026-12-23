@@ -3,6 +3,12 @@
 This part does the work and keeps the secret keys. The screens are in the
 [frontend repository](https://github.com/dreamline-automation/dreamline-question-paper-checker-frontend).
 
+## Easiest way on Windows
+
+Double-click **Start Paper Checker** in this folder. It prepares the app, asks the setup questions the first time, opens
+the app in your browser, and puts an icon on your Desktop. Keep its window open while you use the app. Only this folder
+is needed; the frontend is already inside.
+
 ## First-time setup
 
 1. **Install Node.js:** open https://nodejs.org, download the **LTS** version, install it with the default choices.
