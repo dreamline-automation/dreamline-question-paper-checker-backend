@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { connectDb } from './config/db.js';
 import { loadEnv } from './config/env.js';
+import { startJobs } from './jobs/runner.js';
 
 try {
   const env = loadEnv();
@@ -12,6 +13,7 @@ try {
         'Check MONGODB_URI in .env, and check that MongoDB Atlas > Network Access allows your internet address.',
     );
   });
+  const stopJobs = startJobs();
   const server = app.listen(env.PORT, (err) => {
     if (err) {
       console.error(err.code === 'EADDRINUSE' ? `Port ${env.PORT} is already in use. Close the other window first.` : err);
@@ -20,7 +22,10 @@ try {
     console.log(`\nBackend is running on port ${env.PORT}. Keep this window open.\n`);
   });
   for (const signal of ['SIGINT', 'SIGTERM']) {
-    process.once(signal, () => server.close(() => mongoose.disconnect().then(() => process.exit(0))));
+    process.once(signal, () => {
+      server.close();
+      stopJobs().then(() => mongoose.disconnect()).finally(() => process.exit(0));
+    });
   }
 } catch (err) {
   console.error(`\n${err.message}\n`);

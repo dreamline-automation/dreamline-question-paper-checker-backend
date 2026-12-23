@@ -1,46 +1,14 @@
-import { randomUUID } from 'node:crypto';
-import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { connectDb } from '../src/config/db.js';
 import { loadEnv } from '../src/config/env.js';
 import { Session } from '../src/models/Session.js';
 import { User } from '../src/models/User.js';
+import { app, baseEnv as base, clearDb, env, login, ORIGIN, PASSWORD, send, signup, startDb, stopDb } from './helpers.js';
 
-const ORIGIN = 'http://localhost:5173';
-const base = {
-  NODE_ENV: 'test',
-  MONGODB_URI: 'mongodb://unused',
-  SIGNUP_SECRET: 'test-secret-code',
-  ADMIN_EMAIL: 'Admin@Example.com',
-  APP_ORIGIN: ORIGIN,
-};
-const env = loadEnv(base);
-const app = createApp(env);
-const PASSWORD = 'long-password-1';
-let memory;
-
-beforeAll(async () => {
-  let uri = process.env.TEST_MONGODB_URI;
-  if (!uri) {
-    const { MongoMemoryServer } = await import('mongodb-memory-server');
-    memory = await MongoMemoryServer.create();
-    uri = memory.getUri();
-  }
-  await connectDb(uri, `test_${randomUUID()}`);
-});
-afterAll(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
-  await memory?.stop();
-});
-beforeEach(() => Promise.all(Object.values(mongoose.models).map((m) => m.deleteMany({}))));
-
-const send = (method, path, body, agent = request(app)) => agent[method](path).set('Origin', ORIGIN).send(body);
-const signup = (over = {}, agent) =>
-  send('post', '/api/auth/signup', { name: 'Admin', email: 'admin@example.com', password: PASSWORD, code: env.SIGNUP_SECRET, ...over }, agent);
-const login = (email, password = PASSWORD, agent) => send('post', '/api/auth/login', { email, password }, agent);
+beforeAll(startDb);
+afterAll(stopDb);
+beforeEach(clearDb);
 
 async function adminAndTeacher() {
   const admin = request.agent(app);

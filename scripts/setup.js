@@ -21,6 +21,7 @@ const values = {
   SIGNUP_SECRET: randomBytes(9).toString('base64url'),
   ADMIN_EMAIL: admin,
   APP_ORIGIN: 'http://localhost:5173',
+  FILE_DAYS: '30',
   PORT: '4000',
   NODE_ENV: 'development',
   TRUST_PROXY: '0',

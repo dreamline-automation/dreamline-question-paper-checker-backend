@@ -2,8 +2,8 @@
 
 | Phase | Status |
 |---|---|
-| 1. Signup and login | Built and tested, waiting for owner's OK |
-| 2. Upload | Not started |
+| 1. Signup and login | Done |
+| 2. Upload | Built and tested, waiting for owner's OK |
 | 3. Checking | Not started |
 | 4. Review and report | Not started |
 | 5. Google Sheet | Not started |
@@ -16,6 +16,19 @@
 - Limits: 10 signup attempts an hour per connection; 5 wrong passwords in 15 minutes per email and connection
 - Every other API address needs login
 - 19 automatic tests, plus a full signup > approve > login > block run in a browser
+
+## Phase 2
+- New test: class, subject, test number; the same test cannot be made twice
+- Upload PDF, JPG, PNG or WEBP, up to 50 MB a file; 40 paper pages, 60 key pages, 400 answer pages a test
+- The original is saved first, then pages are prepared in the background and continue after a restart
+- Preview, reorder, rotate, delete; warnings for blurred, dark, blank and small pages
+- Teacher marks where each student starts and confirms the grouping
+- Files are private to the teacher and admin, and deleted after `FILE_DAYS` days
+- Tests cover damaged, wrong-type, oversized and interrupted uploads
+
+## Left for Phase 3
+- Suggesting the grouping by reading names, and warning about cut pages or unclear handwriting
+- Blur limits were set with computer-made sample pages; check them with real answer sheets
 
 ## Decisions
 - Uploaded files will be kept privately in MongoDB and deleted after 30 days

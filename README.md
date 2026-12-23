@@ -52,6 +52,11 @@ npm run dev
 Then open http://localhost:5173. **Sign up first with the admin email.** Teachers can sign up only after that.
 To stop, press `Ctrl + C` in each window.
 
+## Update to a new version
+
+In GitHub Desktop choose each repository and click **Fetch origin**, then **Pull origin**. Stop both windows with
+`Ctrl + C`, run `npm install` in each, and start both again.
+
 ## Settings
 
 All settings are in `.env`, and `.env.example` explains each one. Never share `.env` or upload it to GitHub.

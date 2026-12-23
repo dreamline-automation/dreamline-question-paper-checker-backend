@@ -7,6 +7,7 @@ import { pinoHttp } from 'pino-http';
 import { requireLogin, sameOriginOnly } from './middleware/security.js';
 import { adminRoutes } from './routes/admin.js';
 import { accountRoutes, publicAuthRoutes } from './routes/auth.js';
+import { testRoutes } from './routes/tests.js';
 import { AppError } from './services/errors.js';
 
 export function createApp(env) {
@@ -39,7 +40,7 @@ export function createApp(env) {
   api.use(
     rateLimit({
       windowMs: 60_000,
-      limit: 300,
+      limit: 600,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
       handler: (_req, _res, next) => next(new AppError(429, 'TOO_MANY', 'Too many requests. Please wait a minute.')),
@@ -53,6 +54,7 @@ export function createApp(env) {
   api.use(requireLogin(env)); // everything below this line needs login
   api.use('/auth', accountRoutes(env));
   api.use('/admin', adminRoutes());
+  api.use('/tests', testRoutes(env));
   api.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Not found.')));
 
   app.use('/api', api);
