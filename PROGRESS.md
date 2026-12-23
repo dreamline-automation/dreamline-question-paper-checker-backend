@@ -5,7 +5,7 @@
 | 1. Signup and login | Done |
 | 2. Upload | Done |
 | 3. Checking | Built and tested with a pretend service; first real check still to do |
-| 4. Review and report | Not started |
+| 4. Review and report | Built and tested, waiting for owner's OK |
 | 5. Google Sheet | Not started |
 | 6. Security testing | Not started |
 | 7. Deployment | Not started |
@@ -36,11 +36,19 @@
 - Busy: retries with longer waits, then the next model. Wrong key or no credit: stops at once and tells the admin
 - Monthly limit and the cost of each check are on the admin's "Cost and problems" screen
 
+## Phase 4
+- Teacher confirms student details, chooses between repeated answers or extra choice questions, and changes marks, mistake, method and feedback
+- The first checking is kept unchanged; the teacher's changes are saved next to it
+- Approval needs confirmed details and no question left to review; any later change removes the approval
+- One result per student per test (same teacher, class, subject, test number, name and roll number), even when the test is made again
+- PDF report made on demand by `src/services/report.js`, with Hindi and maths symbols; it is never stored on a public link
+- Past results: search by name, class, subject and test number. Results stay after the uploaded pages are deleted
+
 ## To confirm with real papers
 - Quality of checking on real handwriting, in English and Hindi, and the real cost per student
 - Blur limits (set with computer-made sample pages)
 
-## Rules used (the teacher can change these per student in Phase 4)
+## Rules used (the teacher can change these for each student while reviewing)
 - Same question answered twice: the first answer that is not crossed out counts
 - Too many choice questions answered: the ones written first count
 

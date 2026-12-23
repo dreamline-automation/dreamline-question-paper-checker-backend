@@ -7,6 +7,7 @@ import { pinoHttp } from 'pino-http';
 import { requireLogin, sameOriginOnly } from './middleware/security.js';
 import { adminRoutes } from './routes/admin.js';
 import { accountRoutes, publicAuthRoutes } from './routes/auth.js';
+import { resultRoutes } from './routes/results.js';
 import { testRoutes } from './routes/tests.js';
 import { AppError } from './services/errors.js';
 
@@ -55,6 +56,7 @@ export function createApp(env) {
   api.use('/auth', accountRoutes(env));
   api.use('/admin', adminRoutes(env));
   api.use('/tests', testRoutes(env));
+  api.use('/results', resultRoutes());
   api.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Not found.')));
 
   app.use('/api', api);

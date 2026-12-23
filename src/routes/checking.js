@@ -53,6 +53,13 @@ function cleanKey(input) {
   return { questions, choices };
 }
 
+const strip = ({ id, label, text, maxMarks, answer, marking }) => ({ id, label, text, maxMarks, answer, marking });
+function plainKey(key) {
+  if (!key) return null;
+  const { questions, choices } = key.toObject();
+  return { questions: questions.map(strip), choices: choices.map(({ choose, options }) => ({ choose, options })) };
+}
+
 export const jobView = (job, user) =>
   job ? { status: job.status, message: job.status === 'failed' ? errorMessage(job.error, user) : undefined } : null;
 
@@ -85,9 +92,10 @@ export async function checkingView(test, user) {
 function studentView(s, test, job, user) {
   const all = test.key?.questions.length ?? 0;
   const checked = all > 0 && s.answers.length >= all;
-  const view = { ...s.toPublic(), checkedQuestions: s.answers.length, allQuestions: all, checked, job: jobView(job, user) };
+  const view = { ...s.toPublic(), checkedQuestions: s.answers.length, allQuestions: all, checked, approved: Boolean(s.approvedAt), job: jobView(job, user) };
+  if (s.confirmedDetails) view.details.name = s.confirmedDetails.name;
   if (checked && test.keyConfirmed) {
-    const { total, maximum, percentage, needsReview } = scoreSheet(test.key.toObject(), s.toObject().answers);
+    const { total, maximum, percentage, needsReview } = scoreSheet(test.key.toObject(), s.toObject().answers, s.toObject().reviews);
     view.score = { total, maximum, percentage, needsReview };
   }
   return view;
@@ -126,12 +134,14 @@ export function addCheckingRoutes(router) {
       if (!q.maxMarks) throw new AppError(400, 'NO_MARKS', `Enter the marks for question ${q.label}.`);
       if (!q.answer) throw new AppError(400, 'NO_ANSWER', `Enter the correct answer for question ${q.label}.`);
     }
-    const strip = ({ id, label, text, maxMarks, answer, marking }) => ({ id, label, text, maxMarks, answer, marking });
     const key = { questions: questions.map(strip), choices };
     const same = new Map((req.test.key?.toObject().questions ?? []).map((q) => [q.id, JSON.stringify(strip(q))]));
     const unchanged = key.questions.filter((q) => same.get(q.id) === JSON.stringify(q)).map((q) => q.id);
     // Only questions that changed must be checked again.
-    await Submission.updateMany({ test: req.test._id }, { $pull: { answers: { questionId: { $nin: unchanged } } } });
+    const redo = { questionId: { $nin: unchanged } };
+    await Submission.updateMany({ test: req.test._id }, { $pull: { answers: redo, reviews: redo } });
+    // Totals may change, so approved students must be approved again.
+    if (JSON.stringify(key) !== JSON.stringify(plainKey(req.test.key))) await Submission.updateMany({ test: req.test._id }, { approvedAt: null });
     await Test.updateOne({ _id: req.test._id }, { ...draft, key, keyConfirmed: true });
     res.status(204).end();
   });
@@ -150,27 +160,5 @@ export function addCheckingRoutes(router) {
     const students = await Submission.find({ test: req.test._id }).sort({ number: 1 });
     for (const s of students) if (s.answers.length < req.test.key.questions.length) await startJob('checkStudent', req.test, s);
     res.status(202).end();
-  });
-
-  router.get('/:id/students/:studentId', async (req, res) => {
-    const id = validate(z.string().regex(/^[a-f0-9]{24}$/, 'Not found.'), req.params.studentId);
-    const student = await Submission.findOne({ _id: id, test: req.test._id });
-    if (!student || !req.test.key) throw new AppError(404, 'NOT_FOUND', 'Not found.');
-    const key = req.test.key.toObject();
-    const { answers, unmatched } = student.toObject();
-    const questions = new Map(key.questions.map((q) => [q.id, q]));
-    const topics = new Map(answers.map((a) => [a.questionId, a.topic]));
-    const score = scoreSheet(key, answers);
-    res.json({
-      test: req.test.toPublic(),
-      student: student.toPublic(),
-      unmatched,
-      score: {
-        ...score,
-        rows: score.rows.map((r) => ({
-          ...r, text: questions.get(r.questionId).text, answer: questions.get(r.questionId).answer, topic: topics.get(r.questionId),
-        })),
-      },
-    });
   });
 }

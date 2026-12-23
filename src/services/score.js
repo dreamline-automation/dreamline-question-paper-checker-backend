@@ -20,42 +20,57 @@ export function maximumMarks(questions, choices) {
 }
 
 const place = (a) => a.page * 1000 + a.position;
+export const sortAttempts = (attempts = []) => attempts.toSorted((a, b) => place(a) - place(b));
 
-export function scoreSheet({ questions, choices }, answers) {
+function scoreQuestion(q, answer, review) {
+  const attempts = sortAttempts(answer?.attempts);
+  const valid = attempts.filter((a) => !a.crossedOut);
+  // Default: the first attempt that is not crossed out. The teacher can choose another one.
+  const picked = attempts[review?.picked] ?? valid[0] ?? null;
+  const flags = [];
+  if (!answer) flags.push('notChecked');
+  if (valid.length > 1) flags.push('answeredTwice');
+  if (!valid.length && attempts.length) flags.push('onlyCrossedOut');
+  if (picked?.readable === 'no') flags.push('unreadable');
+  if (picked?.readable === 'partly') flags.push('partlyReadable');
+  if (picked?.reviewReason) flags.push('unsure');
+
+  const given = review?.marks ?? null; // marks typed by the teacher
+  const answered = picked !== null || given > 0;
+  const marks = given !== null ? clamp(given, q.maxMarks) : picked ? attemptMarks(picked, q.maxMarks) : 0;
+  return {
+    questionId: q.id,
+    label: q.label,
+    maxMarks: q.maxMarks,
+    topic: answer?.topic ?? null,
+    status: answered ? 'counted' : 'notAttempted',
+    marks,
+    picked: picked ? attempts.indexOf(picked) : null,
+    attempts,
+    mistake: review?.mistake ?? picked?.mistake ?? '',
+    correctMethod: review?.correctMethod ?? picked?.correctMethod ?? '',
+    feedback: review?.feedback ?? picked?.feedback ?? '',
+    changed: given !== null,
+    flags,
+    reviewed: Boolean(review?.reviewed),
+    start: picked ? place(picked) : answered ? Number.MAX_SAFE_INTEGER : Infinity,
+    preferred: Boolean(review?.preferred),
+  };
+}
+
+export function scoreSheet({ questions, choices }, answers, reviews = []) {
   const found = new Map(answers.map((a) => [a.questionId, a]));
-  const rows = questions.map((q) => {
-    const answer = found.get(q.id);
-    const attempts = (answer?.attempts ?? []).toSorted((a, b) => place(a) - place(b));
-    const valid = attempts.filter((a) => !a.crossedOut);
-    const picked = valid[0] ?? null; // default: the first attempt that is not crossed out
-    const flags = [];
-    if (!answer) flags.push('notChecked');
-    if (valid.length > 1) flags.push('answeredTwice');
-    if (!valid.length && attempts.length) flags.push('onlyCrossedOut');
-    if (picked?.readable === 'no') flags.push('unreadable');
-    if (picked?.readable === 'partly') flags.push('partlyReadable');
-    if (picked?.reviewReason) flags.push('unsure');
-    return {
-      questionId: q.id,
-      label: q.label,
-      maxMarks: q.maxMarks,
-      status: picked ? 'counted' : 'notAttempted',
-      marks: picked ? attemptMarks(picked, q.maxMarks) : 0,
-      picked: picked ? attempts.indexOf(picked) : null,
-      attempts,
-      flags,
-    };
-  });
+  const changes = new Map(reviews.map((r) => [r.questionId, r]));
+  const rows = questions.map((q) => scoreQuestion(q, found.get(q.id), changes.get(q.id)));
 
   const byId = new Map(rows.map((r) => [r.questionId, r]));
   for (const choice of choices) {
     const options = choice.options.map((ids) => {
       const list = ids.map((id) => byId.get(id)).filter(Boolean);
-      const starts = list.filter((r) => r.picked !== null).map((r) => place(r.attempts[r.picked]));
-      return { list, start: Math.min(...starts) };
+      return { list, start: Math.min(...list.map((r) => r.start)), preferred: list.some((r) => r.preferred) };
     });
-    const attempted = options.filter((o) => o.start !== Infinity).sort((a, b) => a.start - b.start);
-    // Extra attempts are not counted. The ones written first are kept.
+    // The teacher's choice comes first, then the order in which the student wrote.
+    const attempted = options.filter((o) => o.start !== Infinity).sort((a, b) => b.preferred - a.preferred || a.start - b.start);
     for (const extra of attempted.slice(choice.choose)) {
       for (const r of extra.list) Object.assign(r, { status: 'extra', marks: 0, flags: [...r.flags, 'extraAttempt'] });
     }
@@ -64,6 +79,11 @@ export function scoreSheet({ questions, choices }, answers) {
     }
   }
 
+  for (const r of rows) {
+    r.needsReview = r.marks === null || (r.flags.length > 0 && !r.reviewed);
+    delete r.start;
+    delete r.preferred;
+  }
   const maximum = maximumMarks(questions, choices);
   const total = Math.min(sum(rows.map((r) => r.marks ?? 0)), maximum);
   return {
@@ -71,6 +91,22 @@ export function scoreSheet({ questions, choices }, answers) {
     total,
     maximum,
     percentage: maximum ? Math.round((total / maximum) * 10_000) / 100 : 0,
-    needsReview: rows.filter((r) => r.flags.length).length,
+    needsReview: rows.filter((r) => r.needsReview).length,
   };
+}
+
+// Topics where the student lost a quarter of the marks or more, the weakest first.
+export function topicsToImprove(rows) {
+  const topics = new Map();
+  for (const r of rows) {
+    if (!r.topic || !['counted', 'notAttempted'].includes(r.status)) continue;
+    const t = topics.get(r.topic) ?? { topic: r.topic, marks: 0, maxMarks: 0 };
+    t.marks += r.marks ?? 0;
+    t.maxMarks += r.maxMarks;
+    topics.set(r.topic, t);
+  }
+  return [...topics.values()]
+    .filter((t) => t.marks / t.maxMarks <= 0.75)
+    .sort((a, b) => a.marks / a.maxMarks - b.marks / b.maxMarks || b.maxMarks - a.maxMarks)
+    .slice(0, 6);
 }

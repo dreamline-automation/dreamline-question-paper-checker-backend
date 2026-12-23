@@ -9,6 +9,7 @@ import { Test } from '../models/Test.js';
 import { KINDS, Upload } from '../models/Upload.js';
 import { AppError } from '../services/errors.js';
 import { deleteFile, readFile, saveFile } from '../services/files.js';
+import { addReviewRoutes } from './review.js';
 import { addCheckingRoutes, checkingView, refuseWhileReading } from './checking.js';
 import { Job } from '../models/Job.js';
 import { MAX_FILE_BYTES, MAX_PAGES, MAX_STUDENT_PAGES } from '../services/limits.js';
@@ -287,5 +288,6 @@ export function testRoutes(env) {
   });
 
   addCheckingRoutes(router);
+  addReviewRoutes(router);
   return router;
 }

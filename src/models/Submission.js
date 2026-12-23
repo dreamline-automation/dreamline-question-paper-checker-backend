@@ -24,8 +24,24 @@ const schema = new mongoose.Schema(
     details: { name: String, className: String, subject: String, testNumber: String },
     answers: [{ _id: false, questionId: { type: String, required: true }, topic: String, attempts: [attempt] }],
     unmatched: [{ _id: false, page: Number, note: String }],
+    // The teacher's changes. The first checking above is never overwritten.
+    reviews: [{
+      _id: false,
+      questionId: { type: String, required: true },
+      picked: Number, // which answer counts when there are several
+      preferred: Boolean, // count this choice question instead of another one
+      marks: Number,
+      mistake: String,
+      correctMethod: String,
+      feedback: String,
+      reviewed: Boolean,
+    }],
+    confirmedDetails: {
+      type: new mongoose.Schema({ name: String, rollNo: String, className: String, subject: String, testNumber: String }, { _id: false }),
+    },
+    approvedAt: Date,
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 schema.index({ test: 1, number: 1 }, { unique: true });
 

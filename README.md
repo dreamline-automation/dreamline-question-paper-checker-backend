@@ -76,6 +76,11 @@ To change the signup code, edit `SIGNUP_SECRET`, save, and start the backend aga
 slightly over it). For a second safety net, also set a spend limit in the Billing page. If prices change, update
 `src/services/usage.js`.
 
+## Reports
+
+The logo is `assets/logo.png` and the fonts are in `assets/fonts`. To change the logo, replace that file with a square
+PNG of the same name and restart the backend.
+
 ## Tests
 
 ```bash
