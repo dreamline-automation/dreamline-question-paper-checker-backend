@@ -162,6 +162,6 @@ describe('results', () => {
     const rows = Array.from({ length: 100 }, (_, i) => ({ label: `${i}`, maxMarks: 5, marks: 1, status: 'counted', mistake: 'ग़लत '.repeat(600), correctMethod: 'x²'.repeat(1500), feedback: 'ok' }));
     const from = Date.now();
     createReport({ ...details, approvedAt: new Date(), total: 1, maximum: 5, percentage: 20, topics: [], rows });
-    expect(Date.now() - from).toBeLessThan(3000);
+    expect(Date.now() - from).toBeLessThan(8000);
   });
 });

@@ -4,7 +4,8 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { createCanvas } from '@napi-rs/canvas';
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
-const asset = (name) => fileURLToPath(new URL(`${name}/`, import.meta.resolve('pdfjs-dist/package.json')));
+// The PDF reader accepts only folders that end in "/", also on Windows.
+const asset = (name) => fileURLToPath(new URL(`${name}/`, import.meta.resolve('pdfjs-dist/package.json'))).replaceAll('\\', '/');
 
 try {
   const pdf = await getDocument({
