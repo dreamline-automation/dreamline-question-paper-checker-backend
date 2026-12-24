@@ -9,6 +9,7 @@ import { Test } from '../models/Test.js';
 import { Upload } from '../models/Upload.js';
 import { errorMessage } from '../services/checkErrors.js';
 import { AppError } from '../services/errors.js';
+import { useKey } from '../services/key.js';
 import { maximumMarks, scoreSheet } from '../services/score.js';
 
 const { trusted } = mongoose;
@@ -51,13 +52,6 @@ function cleanKey(input) {
     return { choose: c.choose, options };
   });
   return { questions, choices };
-}
-
-const strip = ({ id, label, text, maxMarks, answer, marking }) => ({ id, label, text, maxMarks, answer, marking });
-function plainKey(key) {
-  if (!key) return null;
-  const { questions, choices } = key.toObject();
-  return { questions: questions.map(strip), choices: choices.map(({ choose, options }) => ({ choose, options })) };
 }
 
 export const jobView = (job, user) =>
@@ -118,22 +112,6 @@ export function addCheckingRoutes(router) {
     res.status(202).end();
   });
 
-  // From now on, papers are checked with these answers and marks.
-  const useKey = async (test, questions, choices) => {
-    for (const q of questions) {
-      if (!q.maxMarks) throw new AppError(400, 'NO_MARKS', `Question ${q.label} has no marks. The admin must enter them.`);
-      if (!q.answer) throw new AppError(400, 'NO_ANSWER', `Question ${q.label} has no correct answer. The admin must enter it.`);
-    }
-    const key = { questions: questions.map(strip), choices };
-    const same = new Map((test.key?.toObject().questions ?? []).map((q) => [q.id, JSON.stringify(strip(q))]));
-    const unchanged = key.questions.filter((q) => same.get(q.id) === JSON.stringify(q)).map((q) => q.id);
-    // Only questions that changed must be checked again.
-    const redo = { questionId: { $nin: unchanged } };
-    await Submission.updateMany({ test: test._id }, { $pull: { answers: redo, reviews: redo } });
-    // Totals may change, so approved students must be approved again.
-    if (JSON.stringify(key) !== JSON.stringify(plainKey(test.key))) await Submission.updateMany({ test: test._id }, { approvedAt: null });
-    await Test.updateOne({ _id: test._id }, { 'paper.questions': questions, 'paper.choices': choices, key, keyConfirmed: true });
-  };
   const paperIsRead = async (test) => {
     if (!test.paper?.ready) throw new AppError(409, 'NOT_READY', 'The question paper has not been read yet.');
     await refuseWhileReading(test, 'paper');
@@ -142,8 +120,7 @@ export function addCheckingRoutes(router) {
   // Continue with the answers and marks as they were decided. Nothing can be changed here.
   router.post('/:id/use-key', async (req, res) => {
     await paperIsRead(req.test);
-    const { questions, choices } = req.test.paper.toObject();
-    await useKey(req.test, questions, choices.map(({ choose, options }) => ({ choose, options })));
+    await useKey(req.test, req.test.paper.toObject());
     res.status(204).end();
   });
 
@@ -151,9 +128,9 @@ export function addCheckingRoutes(router) {
   router.put('/:id/key', requireAdmin, async (req, res) => {
     const input = validate(keySchema, req.body);
     await paperIsRead(req.test);
-    const { questions, choices } = cleanKey(input);
-    if (input.confirm) await useKey(req.test, questions, choices);
-    else await Test.updateOne({ _id: req.test._id }, { 'paper.questions': questions, 'paper.choices': choices, keyConfirmed: false });
+    const draft = cleanKey(input);
+    if (input.confirm) await useKey(req.test, draft);
+    else await Test.updateOne({ _id: req.test._id }, { 'paper.questions': draft.questions, 'paper.choices': draft.choices, keyConfirmed: false });
     res.status(204).end();
   });
 

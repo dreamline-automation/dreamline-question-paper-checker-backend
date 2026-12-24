@@ -5,7 +5,9 @@ import { Page } from '../models/Page.js';
 import { Submission } from '../models/Submission.js';
 import { Test } from '../models/Test.js';
 import { CheckError } from '../services/checkErrors.js';
+import { AppError } from '../services/errors.js';
 import { readFile } from '../services/files.js';
+import { useKey } from '../services/key.js';
 import {
   KEY_SYSTEM, keySchema, MARK_SYSTEM, markSchema, PAPER_SYSTEM, paperSchema, SHEETS_SYSTEM, sheetsSchema,
 } from '../services/prompts.js';
@@ -73,7 +75,10 @@ async function readPaper({ test, ask, signal }) {
     ],
     check: (d) => list.every((q) => d.answers.some((a) => a.label === q.label)),
   });
-  await Test.updateOne({ _id: test._id }, { paper: { extract, ...buildKey(extract, compared) } });
+  const paper = { extract, ...buildKey(extract, compared) };
+  await Test.updateOne({ _id: test._id }, { paper });
+  // The answers and marks are used right away. If something is missing, the admin is asked for it on the screen.
+  await useKey(test, paper).catch((err) => { if (!(err instanceof AppError)) throw err; });
 }
 
 function uniqueLabels(questions) {

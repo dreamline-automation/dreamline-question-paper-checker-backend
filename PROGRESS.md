@@ -91,6 +91,12 @@ To check on the live server: HTTPS, and the visitor address behind the hosting s
 - Staff confirm only the pages of each student and the student's details. Only the admin can change answers and marks
 - This replaces the earlier rules "teacher confirms the key", "Needs teacher review" and "teacher chooses the attempt"
 
+## Phone use for people who are not used to computers
+- The website can be added to the phone's home screen (needs the https address of the live website)
+- Reading the paper, using its answers and checking the students start by themselves
+- Staff do not see the answers screen; the admin still does
+- Login lasts 30 days instead of 7. The admin can block an account at once if a phone is lost
+
 ## To confirm with real papers
 - Quality of checking on real handwriting, in English and Hindi, and the real cost per student
 - Blur limits (set with computer-made sample pages)

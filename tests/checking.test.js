@@ -96,13 +96,13 @@ describe('question paper and key', () => {
     await work();
     expect(fake.calls.map(kindOf)).toEqual(['paper', 'key']);
     const { paper } = await view();
-    expect(paper).toMatchObject({ confirmed: false, printedTotal: 10, total: 9 });
+    expect(paper).toMatchObject({ confirmed: true, printedTotal: 10, total: 9 });
     expect(paper.choices).toEqual([{ choose: 1, options: [['q3'], ['q4']] }]);
     expect(paper.questions.map((q) => q.issues.length)).toEqual([1, 1, 0, 1]);
     expect(paper.questions[0].issues[0]).toMatch(/does not show the marks.* 2 is used/);
     expect(paper.questions[1].issues[0]).toMatch(/sign mistake/);
   });
-  it('checking cannot start before the teacher confirms', async () => {
+  it('checking cannot start before the paper is read', async () => {
     expect((await post('/check').expect(409)).body.code).toBe('KEY_FIRST');
   });
   it('refuses missing marks, repeated numbers and wrong choices', async () => {
@@ -111,7 +111,6 @@ describe('question paper and key', () => {
     expect((await confirmKey((q) => ({ ...q, maxMarks: null }))).status).toBe(400);
     expect((await confirmKey((q) => ({ ...q, label: 'same' }))).status).toBe(400);
     expect((await confirmKey((q) => ({ ...q, maxMarks: -1 }))).status).toBe(400);
-    expect((await view()).paper.confirmed).toBe(false);
   });
   it('is used as decided, and only the admin can change it', async () => {
     expect((await post('/use-key').expect(409)).body.code).toBe('NOT_READY');

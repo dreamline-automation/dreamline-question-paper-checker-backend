@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Session } from '../models/Session.js';
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
+const MONTH = 30 * 24 * 60 * 60 * 1000;
 const hashToken = (t) => createHash('sha256').update(t).digest('hex');
 
 // The __Host- prefix makes browsers refuse the cookie unless it is secure and set by this exact site.
@@ -15,8 +15,8 @@ const cookieOptions = (env) => ({
 
 export async function startSession(env, res, userId) {
   const token = randomBytes(32).toString('base64url');
-  await Session.create({ tokenHash: hashToken(token), user: userId, expiresAt: new Date(Date.now() + WEEK) });
-  res.cookie(cookieName(env), token, { ...cookieOptions(env), maxAge: WEEK });
+  await Session.create({ tokenHash: hashToken(token), user: userId, expiresAt: new Date(Date.now() + MONTH) });
+  res.cookie(cookieName(env), token, { ...cookieOptions(env), maxAge: MONTH });
 }
 
 export async function findSessionUser(env, req) {

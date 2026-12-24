@@ -20,6 +20,9 @@ it('sends the website files, and nothing else from the server', async () => {
   const script = /src="(\/assets\/[^"]+)"/.exec(text)[1];
   expect((await request(app).get(script).expect(200)).headers['cache-control']).toContain('immutable');
   await request(app).get('/logo.png').expect(200);
+  const app1 = await request(app).get('/app.webmanifest').expect(200);
+  expect(app1.headers['content-type']).toContain('manifest+json');
+  for (const { src } of JSON.parse(app1.text ?? app1.body).icons) await request(app).get(src).expect(200);
   for (const path of ['/.env', '/package.json', '/src/app.js', '/assets/old.js', '/assets/../../.env', '/assets/%2e%2e/%2e%2e/package.json', '/assets/..%2f..%2fpackage.json']) {
     expect([path, [403, 404].includes((await request(app).get(path)).status)]).toEqual([path, true]);
   }
