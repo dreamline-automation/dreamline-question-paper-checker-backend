@@ -78,6 +78,12 @@ To check on the live server: HTTPS, and the visitor address behind the hosting s
 - `desktop/`: own window, settings form, encrypted settings, same backend and screens
 - Built, installed and tested by GitHub on Windows (`.github/workflows/windows-app.yml`)
 
+## Taking photos on a phone
+- "Take photo" opens the phone camera for the question paper, answer key and answer sheets; each photo uploads by itself
+- For answer sheets: "same student" or "next student", so pages are grouped already
+- If the connection is lost, the photos wait in order and "Try again" continues
+- Tested with an imitated phone, not yet with a real one. A phone can open the app only after it is online (GOING-LIVE.md)
+
 ## To confirm with real papers
 - Quality of checking on real handwriting, in English and Hindi, and the real cost per student
 - Blur limits (set with computer-made sample pages)
