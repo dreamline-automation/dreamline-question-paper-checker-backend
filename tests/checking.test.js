@@ -8,7 +8,7 @@ import { Submission } from '../src/models/Submission.js';
 import { Usage } from '../src/models/Usage.js';
 import { User } from '../src/models/User.js';
 import { createAsk } from '../src/services/ask.js';
-import { currentMonth } from '../src/services/usage.js';
+import { costOf, currentMonth } from '../src/services/usage.js';
 import { goodReply, kindOf, startFakeService } from './fakeService.js';
 import { app, clearDb, env, login, ORIGIN, send, signup, startDb, stopDb } from './helpers.js';
 
@@ -95,6 +95,7 @@ describe('question paper and key', () => {
     await post('/read-paper').expect(202);
     await work();
     expect(fake.calls.map(kindOf)).toEqual(['paper', 'key']);
+    expect(fake.calls.map((c) => c.model)).toEqual(Array(2).fill('claude-sonnet-5-6')); // a mistake here would affect every student
     const { paper } = await view();
     expect(paper).toMatchObject({ confirmed: true, printedTotal: 10, total: 9 });
     expect(paper.choices).toEqual([{ choose: 1, options: [['q3'], ['q4']] }]);
@@ -161,10 +162,10 @@ describe('checking students', () => {
   });
   it('retries when busy, then uses the next model', async () => {
     await readyToCheck();
-    fake.state.script = (body) => (body.model === 'claude-sonnet-5-6' ? { status: 529, error: 'overloaded_error' } : goodReply(body));
+    fake.state.script = (body) => (body.model === 'claude-haiku-5-5' ? { status: 529, error: 'overloaded_error' } : goodReply(body));
     await post('/check');
     await work();
-    expect(fake.calls.map((c) => c.model.split('-')[1])).toEqual(['sonnet', 'sonnet', 'opus', 'sonnet', 'sonnet', 'opus']);
+    expect(fake.calls.map((c) => c.model.split('-')[1])).toEqual(['haiku', 'haiku', 'sonnet', 'haiku', 'haiku', 'sonnet']);
     expect((await view()).students.every((s) => s.checked)).toBe(true);
   });
   it('handles an answer that breaks off, is cut short or has the wrong shape', async () => {
@@ -180,11 +181,11 @@ describe('checking students', () => {
     await readyToCheck();
     const idsOf = (body) => body.messages[0].content.at(-1).text.match(/q\d+(?= \()/g).join();
     const failed = { stop: 'schema_enforcement_failed', text: '{"answers": [' };
-    fake.state.script = (body) => (body.model === 'claude-sonnet-5-6' && idsOf(body).includes('q2') ? failed : goodReply(body));
+    fake.state.script = (body) => (body.model === 'claude-haiku-5-5' && idsOf(body).includes('q2') ? failed : goodReply(body));
     await post('/check');
     await processNextJob(ask);
     expect(fake.calls.map((c) => [c.model.split('-')[1], idsOf(c)])).toEqual([
-      ['sonnet', 'q1,q2,q3,q4'], ['sonnet', 'q1,q2'], ['sonnet', 'q1'], ['sonnet', 'q2'], ['sonnet', 'q2'], ['sonnet', 'q3,q4'], ['opus', 'q2'],
+      ['haiku', 'q1,q2,q3,q4'], ['haiku', 'q1,q2'], ['haiku', 'q1'], ['haiku', 'q2'], ['haiku', 'q2'], ['haiku', 'q3,q4'], ['sonnet', 'q2'],
     ]);
     // The beginning stays the same, so it is read at the low price. The single last request does not pay to store it.
     const beginning = (c) => JSON.stringify(c.messages[0].content.slice(0, -1));
@@ -256,6 +257,11 @@ describe('checking students', () => {
     expect((await view(admin)).students[0].job.message).toMatch(message);
     expect((await admin.get('/api/admin/usage').expect(200)).body.problems[0].message).toMatch(message);
     await teacher.get('/api/admin/usage').expect(403);
+  });
+  it('knows the price of the marking model, also for long requests', () => {
+    const tokens = (cache_read_input_tokens) => ({ input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens, output_tokens: 10_000 });
+    expect(costOf('claude-haiku-5-5', tokens(100_000))).toBeCloseTo(0.006, 6);
+    expect(costOf('claude-haiku-5-5', tokens(200_000))).toBeCloseTo(0.035, 6);
   });
   it('stops at the monthly limit', async () => {
     await readyToCheck();

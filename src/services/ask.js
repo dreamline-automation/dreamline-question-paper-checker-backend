@@ -19,20 +19,20 @@ function sortError(err) {
 }
 
 // Returns ask(), which sends one request and gives back data in the exact shape of "schema".
-// "giveUpAfter" stops after that many unusable answers, so the caller can ask in a cheaper way.
+// "marking" uses the cheaper models for students' answers. "giveUpAfter" stops after that many unusable answers, so the caller can ask in a cheaper way.
 // "lastResort" leaves out the first (cheapest) model, because it has already failed.
 export function createAsk(env, { pause = 20_000, maxRetries = 4 } = {}) {
   const client = env.ANTHROPIC_API_KEY
     ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, authToken: null, maxRetries }) // waits longer before each retry
     : null;
 
-  return async function ask({ purpose, schema, check, system, content, effort, signal, giveUpAfter, lastResort, ...info }) {
+  return async function ask({ purpose, schema, check, system, content, effort, signal, marking, giveUpAfter, lastResort, ...info }) {
     if (!client) throw new CheckError('NO_KEY');
     const { type, schema: shape } = zodOutputFormat(schema);
     let problem = lastResort ? 'BAD_OUTPUT' : 'BUSY';
     let unusable = 0;
 
-    for (const model of env.CHECK_MODELS.slice(lastResort ? 1 : 0)) {
+    for (const model of (marking ? env.MARK_MODELS : env.CHECK_MODELS).slice(lastResort ? 1 : 0)) {
       for (let round = 1; round <= 2; round++) {
         if ((await spentThisMonth()) >= env.MONTHLY_LIMIT_USD) throw new CheckError('LIMIT');
         let message;

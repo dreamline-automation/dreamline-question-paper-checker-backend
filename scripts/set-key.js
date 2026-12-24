@@ -18,13 +18,13 @@ if (!/^[\w-]{20,}$/.test(key)) {
 }
 
 const client = new Anthropic({ apiKey: key, authToken: null });
-const { CHECK_MODELS } = loadEnv();
+const { CHECK_MODELS, MARK_MODELS } = loadEnv();
 try {
-  for (const model of CHECK_MODELS) await client.models.retrieve(model);
+  for (const model of new Set([...CHECK_MODELS, ...MARK_MODELS])) await client.models.retrieve(model);
 } catch (err) {
   const reason =
     err instanceof Anthropic.AuthenticationError ? 'The key is wrong or was deleted.'
-    : err instanceof Anthropic.NotFoundError ? 'The key works, but it cannot use one of the names in CHECK_MODELS.'
+    : err instanceof Anthropic.NotFoundError ? 'The key works, but it cannot use one of the names in CHECK_MODELS or MARK_MODELS.'
     : err instanceof Anthropic.APIConnectionError ? 'No internet connection.'
     : err.message;
   console.error(`\nThe key was not saved. ${reason}\n`);

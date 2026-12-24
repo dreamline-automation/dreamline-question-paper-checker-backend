@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 const optional = z.string().trim().optional().transform((v) => v || undefined);
+const models = (names) => z.string().default(names)
+  .transform((v) => v.split(',').map((m) => m.trim()).filter(Boolean))
+  .pipe(z.array(z.string()).min(1, 'needs at least one name'));
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -10,9 +13,8 @@ const schema = z.object({
   ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email('must be a valid email')),
   APP_ORIGIN: z.url('must be a web address').transform((u) => new URL(u).origin),
   ANTHROPIC_API_KEY: optional,
-  CHECK_MODELS: z.string().default('claude-sonnet-5-6,claude-opus-5-6')
-    .transform((v) => v.split(',').map((m) => m.trim()).filter(Boolean))
-    .pipe(z.array(z.string()).min(1, 'needs at least one name')),
+  CHECK_MODELS: models('claude-sonnet-5-6,claude-opus-5-6'), // question paper and answer key
+  MARK_MODELS: models('claude-haiku-5-5,claude-sonnet-5-6'), // every student's answers
   MONTHLY_LIMIT_USD: z.coerce.number().positive().default(25),
   GOOGLE_SHEET_ID: optional,
   GOOGLE_SERVICE_ACCOUNT_EMAIL: optional,

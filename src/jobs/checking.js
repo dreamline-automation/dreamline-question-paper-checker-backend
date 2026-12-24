@@ -174,6 +174,7 @@ async function checkStudent({ test, submission, ask, signal }) {
     const result = await ask({
       owner: test.owner, test: test._id, submission: submission._id, signal,
       purpose: 'check answers',
+      marking: true,
       system: MARK_SYSTEM,
       schema: markSchema,
       effort: 'medium',
@@ -194,7 +195,7 @@ async function checkStudent({ test, submission, ask, signal }) {
     return saved.matchedCount > 0; // 0 when the student or the key was changed meanwhile
   }
 
-  // A group without a usable answer is halved and tried again on the cheap model, down to single questions.
+  // A group without a usable answer is halved and tried again on the first, cheap model, down to single questions.
   // The other model costs much more, so it gets only the questions that still fail, together at the end.
   const waiting = inGroups(left);
   const difficult = [];
