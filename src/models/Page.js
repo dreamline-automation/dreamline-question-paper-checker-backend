@@ -11,10 +11,8 @@ const schema = new mongoose.Schema({
   order: { type: Number, required: true },
   rotation: { type: Number, enum: [0, 90, 180, 270], default: 0 },
   startsStudent: { type: Boolean, default: false },
-  groupedByTeacher: { type: Boolean, default: false }, // the teacher's choice is never replaced by a suggestion
+  // The last three are found only on older pages; nothing sets them any more.
   warnings: [{ type: String, enum: ['blurred', 'dark', 'small', 'blank', 'unclear', 'cut', 'sideways'] }],
-  readAt: Date,
-  details: { name: String, className: String, subject: String, testNumber: String },
   expiresAt: { type: Date, required: true, index: true },
 });
 schema.index({ test: 1, kind: 1, order: 1 });
@@ -27,8 +25,6 @@ schema.methods.toPublic = function toPublic() {
     rotation: this.rotation,
     startsStudent: this.startsStudent,
     warnings: this.warnings,
-    read: Boolean(this.readAt),
-    name: this.details?.name,
   };
 };
 

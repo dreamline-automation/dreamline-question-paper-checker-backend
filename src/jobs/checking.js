@@ -9,32 +9,31 @@ import { AppError } from '../services/errors.js';
 import { readFile } from '../services/files.js';
 import { useKey } from '../services/key.js';
 import {
-  KEY_SYSTEM, keySchema, MARK_SYSTEM, markSchema, PAPER_SYSTEM, paperSchema, SHEETS_SYSTEM, sheetsSchema,
+  KEY_SYSTEM, keySchema, MARK_SYSTEM, markSchema, PAPER_SYSTEM, paperSchema,
 } from '../services/prompts.js';
 
 const { trusted } = mongoose;
 const LEASE = 3 * 60_000;
-const SHEET_BATCH = 20;
 const QUESTION_BATCH = 8;
 const MAX_UNUSABLE = 10; // for one student; after this, smaller groups are not tried any more
 const CACHE = { cache_control: { type: 'ephemeral' } };
 
 const text = (value) => ({ type: 'text', text: value });
 
-async function image(page, longEdge) {
+const LARGE = 2240; // the largest size the service reads without shrinking an A4 page
+
+async function image(page) {
   const data = await sharp(await readFile(page.image))
     .rotate(page.rotation)
-    .resize({ width: longEdge, height: longEdge, fit: 'inside', withoutEnlargement: true })
+    .resize({ width: LARGE, height: LARGE, fit: 'inside', withoutEnlargement: true })
     .jpeg({ quality: 85 })
     .toBuffer();
   return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: data.toString('base64') } };
 }
-const LARGE = 2240; // the largest size the service reads without shrinking an A4 page
-const MEDIUM = 1500;
 
-async function numberedImages(pages, longEdge, first = 1) {
+async function numberedImages(pages) {
   const content = [];
-  for (const [i, page] of pages.entries()) content.push(text(`Page ${first + i}`), await image(page, longEdge));
+  for (const [i, page] of pages.entries()) content.push(text(`Page ${i + 1}`), await image(page));
   return content;
 }
 
@@ -54,7 +53,7 @@ async function readPaper({ test, ask, signal }) {
       system: PAPER_SYSTEM,
       schema: paperSchema,
       effort: 'high',
-      content: [...(await numberedImages(pages, LARGE)), text('List and solve every question of this paper.')],
+      content: [...(await numberedImages(pages)), text('List and solve every question of this paper.')],
       check: (d) => d.questions.length > 0 && d.questions.every((q) => q.maxMarks > 0),
     });
     extract.questions = uniqueLabels(extract.questions);
@@ -71,7 +70,7 @@ async function readPaper({ test, ask, signal }) {
     schema: keySchema,
     effort: 'high',
     content: [
-      ...(await numberedImages(keyPages, LARGE)),
+      ...(await numberedImages(keyPages)),
       text(`Questions with separate solutions:\n${JSON.stringify(list, null, 1)}\n\nCompare the answer key with every question.`),
     ],
     check: (d) => list.every((q) => d.answers.some((a) => a.label === q.label)),
@@ -127,44 +126,7 @@ export function buildKey(extract, compared) {
   return { ready: true, printedTotal: extract.printedTotal, questions, choices };
 }
 
-// ---- 2. Which page belongs to which student ----
-
-async function readSheets({ test, ask, signal }) {
-  const pages = await pagesOf(test, 'answers');
-  for (;;) {
-    const start = pages.findIndex((p) => !p.readAt);
-    if (start < 0) return;
-    // The page before is included, so a change of student at the edge of a batch is noticed.
-    const from = Math.max(0, start - 1);
-    const batch = pages.slice(from, from + SHEET_BATCH);
-    const numbers = batch.map((_, i) => from + i + 1);
-    const { pages: found } = await ask({
-      owner: test.owner, test: test._id, signal,
-      purpose: 'group pages',
-      system: SHEETS_SYSTEM,
-      schema: sheetsSchema,
-      effort: 'low',
-      content: [...(await numberedImages(batch, MEDIUM, from + 1)), text(`Describe pages ${numbers[0]} to ${numbers.at(-1)}.`)],
-      check: (d) => numbers.every((n) => d.pages.some((p) => p.page === n)),
-    });
-    for (const [i, page] of batch.entries()) {
-      if (page.readAt) continue;
-      const r = found.find((p) => p.page === numbers[i]);
-      const clean = (v) => v?.trim().slice(0, 80) || null;
-      page.readAt = new Date();
-      page.details = { name: clean(r.name), className: clean(r.className), subject: clean(r.subject), testNumber: clean(r.testNumber) };
-      if (r.newStudent && !page.groupedByTeacher) page.startsStudent = true;
-      const extra = [r.quality !== 'good' && !page.warnings.includes('blank') && 'unclear', r.cut && 'cut', r.sideways && 'sideways'].filter(Boolean);
-      page.warnings = [...new Set([...page.warnings, ...extra])];
-      await Page.updateOne(
-        { _id: page._id },
-        { readAt: page.readAt, details: page.details, startsStudent: page.startsStudent, warnings: page.warnings },
-      );
-    }
-  }
-}
-
-// ---- 3. Checking one student ----
+// ---- 2. Checking one student ----
 
 // The first request of a test stores the question paper at the service. Other students of the same test
 // wait for it, because reading the stored copy costs far less than sending the paper again.
@@ -198,10 +160,10 @@ async function checkStudent({ test, submission, ask, signal }) {
   // The same beginning is sent for every student, so it is charged at a much lower price after the first time.
   const sameForAll = [
     text('QUESTION PAPER'),
-    ...(await numberedImages(await pagesOf(test, 'paper'), LARGE)),
+    ...(await numberedImages(await pagesOf(test, 'paper'))),
     { ...text(`CONFIRMED ANSWER KEY\n${JSON.stringify({ questions, choices })}`), ...CACHE },
   ];
-  const sheet = [text('STUDENT ANSWER SHEET'), ...(await numberedImages(pages, LARGE))];
+  const sheet = [text('STUDENT ANSWER SHEET'), ...(await numberedImages(pages))];
   Object.assign(sheet.at(-1), CACHE);
 
   const start = [...sameForAll, ...sheet];
@@ -265,7 +227,7 @@ function inGroups(questions) {
   return groups;
 }
 
-const HANDLERS = { readPaper, readSheets, checkStudent };
+const HANDLERS = { readPaper, checkStudent };
 export const ACTIVE = ['waiting', 'working'];
 
 export async function startJob(type, test, submission) {
@@ -303,7 +265,7 @@ export async function processNextJob(ask, signal) {
     if (job.crashes > 5) throw new CheckError('BUSY');
     const test = await Test.findById(job.test);
     const submission = job.submission && (await Submission.findById(job.submission));
-    if (test) await HANDLERS[job.type]({ test, submission, ask, signal });
+    if (test) await HANDLERS[job.type]?.({ test, submission, ask, signal });
     await release(job, { status: 'done' });
   } catch (err) {
     if (signal?.aborted) {

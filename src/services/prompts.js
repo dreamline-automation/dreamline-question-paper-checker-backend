@@ -55,30 +55,6 @@ export const keySchema = z.object({
   })),
 });
 
-export const SHEETS_SYSTEM = `${COMMON}
-
-You will see scanned or photographed pages of answer sheets from one test. The pages may belong to several students. Each page has a number written before it. Describe every numbered page.
-
-- "newStudent" is true when this page is the first page of a different student than the page before it. Signs are a new name or roll number, a new front page, answers starting again from the first question, or clearly different handwriting. A page without a name usually continues the same student.
-- "name", "className", "subject" and "testNumber" are copied exactly as written on this page. Use null when a detail is not on the page or you cannot read it with confidence. Never guess a name.
-- "quality" is "good" when the writing can be read, "hard" when some of it cannot, "unreadable" when most of it cannot.
-- "cut" is true when some writing is cut off at an edge of the photo.
-- "sideways" is true when the page is turned and the writing is not upright.`;
-
-export const sheetsSchema = z.object({
-  pages: z.array(z.object({
-    page: z.number().int(),
-    newStudent: z.boolean(),
-    name: z.string().nullable(),
-    className: z.string().nullable(),
-    subject: z.string().nullable(),
-    testNumber: z.string().nullable(),
-    quality: z.enum(['good', 'hard', 'unreadable']),
-    cut: z.boolean(),
-    sideways: z.boolean(),
-  })),
-});
-
 export const MARK_SYSTEM = `${COMMON}
 
 You check one student's answer sheet. You get the question paper, the confirmed answer key, all pages of the student, and then a list of question ids to mark now. Follow the answers and maximum marks of the confirmed key.

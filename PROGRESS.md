@@ -29,7 +29,8 @@
 ## Phase 3
 - The paper is read and solved without the key, then compared with the key; differences are shown to the teacher
 - Teacher corrects and confirms questions, answers, marks and choices before checking can start
-- Pages are grouped by student as a suggestion; warnings for unclear, cut and turned pages
+- Staff mark where each student starts and choose the name from the list, with the first page shown beside it. The paid
+  step that sorted pages and read names was removed (owner's decision, saves about $0.05 for 8 pages)
 - Step marks, other correct methods, repeated answers, crossed-out work, choices and extra attempts
 - All marks, limits, totals and percentages are calculated in `src/services/score.js`, never by the checking service
 - Saved after every 8 questions; Try Again continues from there; finished work is never paid for twice

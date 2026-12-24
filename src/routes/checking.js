@@ -59,7 +59,7 @@ export const jobView = (job, user) =>
 
 // Pages must not change while they are being read.
 export async function refuseWhileReading(test, kind) {
-  const types = kind === 'answers' ? ['readSheets', 'checkStudent'] : ['readPaper', 'checkStudent'];
+  const types = kind === 'answers' ? ['checkStudent'] : ['readPaper', 'checkStudent'];
   if (await Job.exists({ test: test._id, type: trusted({ $in: types }), status: trusted({ $in: ACTIVE }) })) {
     throw new AppError(409, 'READING', 'These pages are being read right now. Please wait until it is finished.');
   }
@@ -78,7 +78,6 @@ export async function checkingView(test, user) {
       choices: paper?.choices ?? [],
       total: paper ? maximumMarks(paper.questions, paper.choices) : 0,
     },
-    sheets: { job: jobView(jobFor('readSheets'), user) },
     students: test.studentsConfirmed ? students.map((s) => studentView(s, test, jobFor('checkStudent', s._id), user)) : [],
   };
 }
@@ -132,13 +131,6 @@ export function addCheckingRoutes(router) {
     if (input.confirm) await useKey(req.test, draft);
     else await Test.updateOne({ _id: req.test._id }, { 'paper.questions': draft.questions, 'paper.choices': draft.choices, keyConfirmed: false });
     res.status(204).end();
-  });
-
-  // Start (or continue) suggesting which pages belong to which student.
-  router.post('/:id/read-sheets', async (req, res) => {
-    await noUploadsRunning(req.test);
-    if (await Page.exists({ test: req.test._id, kind: 'answers', readAt: null })) await startJob('readSheets', req.test);
-    res.status(202).end();
   });
 
   // Start (or continue) checking every student who is not finished.

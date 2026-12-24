@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 const schema = new mongoose.Schema(
   {
     key: { type: String, required: true, unique: true },
-    type: { type: String, enum: ['readPaper', 'readSheets', 'checkStudent'], required: true },
+    type: { type: String, enum: ['readPaper', 'readSheets' /* old, no longer started */, 'checkStudent'], required: true },
     test: { type: mongoose.Schema.Types.ObjectId, ref: 'Test', required: true, index: true },
     submission: { type: mongoose.Schema.Types.ObjectId, ref: 'Submission' },
     status: { type: String, enum: ['waiting', 'working', 'done', 'failed'], default: 'waiting' },

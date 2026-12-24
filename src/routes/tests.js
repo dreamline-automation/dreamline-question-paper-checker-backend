@@ -83,17 +83,13 @@ async function saveStudents(test, groups) {
   await Submission.deleteMany({ ...of, pagesKey: trusted({ $nin: wanted }) });
   // Move old numbers out of the way first, because two students can never share a number.
   await Submission.updateMany(of, [{ $set: { number: { $subtract: [-1, { $abs: '$number' }] } } }], { updatePipeline: true });
-  const firstOf = (pages, field) => pages.map((p) => p.details?.[field]).find(Boolean);
   const students = [];
   for (const [i, pages] of groups.entries()) {
     students.push(await Submission.findOneAndUpdate(
       { ...of, pagesKey: wanted[i] },
       {
         $set: { number: i + 1 },
-        $setOnInsert: {
-          pages: pages.map((p) => p._id),
-          details: Object.fromEntries(['name', 'className', 'subject', 'testNumber'].map((f) => [f, firstOf(pages, f)])),
-        },
+        $setOnInsert: { pages: pages.map((p) => p._id) },
       },
       { upsert: true, returnDocument: 'after' },
     ));
@@ -216,7 +212,6 @@ export function testRoutes(env) {
     const page = await loadPage(req);
     await refuseWhileReading(req.test, page.kind);
     Object.assign(page, input);
-    if (input.startsStudent !== undefined) page.groupedByTeacher = true;
     if (input.rotation !== undefined) page.warnings = page.warnings.filter((w) => w !== 'sideways');
     await page.save();
     await pagesChanged(req.test, page.kind);

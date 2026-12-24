@@ -65,8 +65,8 @@ async function readyToCheck() {
   await post('/read-paper').expect(202);
   await work();
   await post('/use-key').expect(204);
-  await post('/read-sheets').expect(202);
-  await work();
+  const { pages } = await view();
+  await send('patch', `${url}/pages/${pages.filter((p) => p.kind === 'answers')[2].id}`, { startsStudent: true }, teacher).expect(200);
   expect((await confirmStudents()).status).toBe(200);
   fake.calls.length = 0;
 }
@@ -133,21 +133,14 @@ describe('question paper and key', () => {
 });
 
 describe('grouping pages', () => {
-  it('suggests students and warns about cut or unclear pages', async () => {
-    await post('/read-sheets').expect(202);
-    await work();
+  it('is done by the staff and costs nothing', async () => {
     const pages = (await view()).pages.filter((p) => p.kind === 'answers');
-    expect(pages.map((p) => p.startsStudent)).toEqual([true, false, true, false]);
-    expect(pages[3].warnings).toEqual(expect.arrayContaining(['unclear', 'cut']));
-    const res = await confirmStudents();
-    expect(res.body.students.map((s) => s.details.name)).toEqual(['Student 1', 'Student 2']);
-  });
-  it('never replaces what the teacher chose', async () => {
-    const pages = (await view()).pages.filter((p) => p.kind === 'answers');
-    await send('patch', `${url}/pages/${pages[2].id}`, { startsStudent: false }, teacher).expect(200);
-    await post('/read-sheets');
+    expect(pages.map((p) => p.startsStudent)).toEqual([true, false, false, false]);
+    await send('patch', `${url}/pages/${pages[2].id}`, { startsStudent: true }, teacher).expect(200);
+    expect((await confirmStudents()).body.students.map((s) => s.pages.length)).toEqual([2, 2]);
     await work();
-    expect((await view()).pages.filter((p) => p.startsStudent)).toHaveLength(1);
+    expect(fake.calls).toHaveLength(0);
+    expect(await Usage.countDocuments()).toBe(0);
   });
 });
 

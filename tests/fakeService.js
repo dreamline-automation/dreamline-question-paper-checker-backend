@@ -37,7 +37,6 @@ const kindOf = (body) => {
   const s = body.system[0].text;
   if (s.includes('question paper. List every question')) return 'paper';
   if (s.includes("teacher's answer key, and a list")) return 'key';
-  if (s.includes('Describe every numbered page')) return 'sheets';
   return 'mark';
 };
 const lastText = (body) => body.messages[0].content.at(-1).text;
@@ -57,13 +56,6 @@ export function goodReply(body) {
     return { data: { answers: ['1', '2', '3', '3 OR'].map((label) => ({
       label, keyAnswer: label === '3 OR' ? null : 'x = 1', result: { 2: 'different', '3 OR': 'missing' }[label] ?? 'same',
       note: label === '2' ? 'The key has a sign mistake.' : null, answer: `x = ${label}`, marking: 'Formula 1, answer 1',
-    })) } };
-  }
-  if (kind === 'sheets') {
-    const [from, to] = lastText(body).match(/\d+/g).map(Number);
-    return { data: { pages: Array.from({ length: to - from + 1 }, (_, i) => from + i).map((page) => ({
-      page, newStudent: page % 2 === 1, name: page % 2 === 1 ? `Student ${(page + 1) / 2}` : null, className: '10', subject: 'Maths', testNumber: null,
-      quality: page === 4 ? 'hard' : 'good', cut: page === 4, sideways: false,
     })) } };
   }
   const ids = lastText(body).match(/q\d+(?= \()/g);
