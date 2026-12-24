@@ -27,7 +27,8 @@
 - Tests cover damaged, wrong-type, oversized and interrupted uploads
 
 ## Phase 3
-- The paper is read and solved without the key, then compared with the key; differences are shown to the teacher
+- The paper and key are read together in one request. The key is trusted: the paper is not solved and mistakes in the key
+  are not looked for (owner's decision, to save cost). Only a question that is missing in the key is solved, with a note
 - Teacher corrects and confirms questions, answers, marks and choices before checking can start
 - Staff mark where each student starts and choose the name from the list, with the first page shown beside it. The paid
   step that sorted pages and read names was removed (owner's decision, saves about $0.05 for 8 pages)
@@ -89,7 +90,7 @@ To check on the live server: HTTPS, and the visitor address behind the hosting s
 - Tested with an imitated phone, not yet with a real one. A phone can open the app only after it is online (GOING-LIVE.md)
 
 ## Automatic marking (owner's decision)
-- The person using the app is not a teacher, so all marks are decided by the checking. Differences with the key, missing
+- The person using the app is not a teacher, so all marks are decided by the checking. Questions missing in the key, missing
   marks, unclear writing and repeated answers are shown as notes and never stop the work
 - Writing that cannot be read gets no marks; the app suggests a clearer photo
 - Staff confirm only the pages of each student and the student's details. Only the admin can change answers and marks

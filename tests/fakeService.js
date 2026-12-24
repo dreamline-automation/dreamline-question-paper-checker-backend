@@ -35,9 +35,7 @@ export async function startFakeService() {
 
 const kindOf = (body) => {
   const s = body.system[0].text;
-  if (s.includes('question paper. List every question')) return 'paper';
-  if (s.includes("teacher's answer key, and a list")) return 'key';
-  return 'mark';
+  return s.includes('List every question') ? 'paper' : 'mark';
 };
 const lastText = (body) => body.messages[0].content.at(-1).text;
 
@@ -45,18 +43,12 @@ const lastText = (body) => body.messages[0].content.at(-1).text;
 export function goodReply(body) {
   const kind = kindOf(body);
   if (kind === 'paper') {
-    const question = (label, maxMarks, over) => ({ label, text: `Question ${label}`, maxMarks, marksPrinted: label !== '1', solution: 'working', answer: `x = ${label}`, problem: null, ...over });
+    const question = (label, maxMarks, over) => ({ label, text: `Question ${label}`, maxMarks, marksPrinted: label !== '1', inKey: label !== '3 OR', answer: `x = ${label}`, marking: 'Formula 1, answer 1', ...over });
     return { data: {
       printedTotal: 10,
       questions: [question('1', 2), question('2', 3), question('3', 4), question('3 OR', 4)],
       choices: [{ choose: 1, options: [['3'], ['3 OR']] }],
     } };
-  }
-  if (kind === 'key') {
-    return { data: { answers: ['1', '2', '3', '3 OR'].map((label) => ({
-      label, keyAnswer: label === '3 OR' ? null : 'x = 1', result: { 2: 'different', '3 OR': 'missing' }[label] ?? 'same',
-      note: label === '2' ? 'The key has a sign mistake.' : null, answer: `x = ${label}`, marking: 'Formula 1, answer 1',
-    })) } };
   }
   const ids = lastText(body).match(/q\d+(?= \()/g);
   return { data: { unmatched: [], answers: ids.map((questionId, i) => ({

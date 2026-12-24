@@ -91,17 +91,20 @@ beforeEach(async () => {
 });
 
 describe('question paper and key', () => {
-  it('solves the paper without seeing the key, then flags differences', async () => {
+  it('reads the paper and key together in one request, and trusts the key', async () => {
     await post('/read-paper').expect(202);
     await work();
-    expect(fake.calls.map(kindOf)).toEqual(['paper', 'key']);
-    expect(fake.calls.map((c) => c.model)).toEqual(Array(2).fill('claude-sonnet-5-6')); // a mistake here would affect every student
+    expect(fake.calls.map(kindOf)).toEqual(['paper']);
+    const sent = fake.calls[0].messages[0].content;
+    expect(sent.filter((b) => b.type === 'image')).toHaveLength(2); // one page of each
+    expect(fake.calls.map((c) => c.model)).toEqual(['claude-sonnet-5-6']); // a mistake here would affect every student
     const { paper } = await view();
     expect(paper).toMatchObject({ confirmed: true, printedTotal: 10, total: 9 });
     expect(paper.choices).toEqual([{ choose: 1, options: [['q3'], ['q4']] }]);
-    expect(paper.questions.map((q) => q.issues.length)).toEqual([1, 1, 0, 1]);
+    expect(paper.questions.map((q) => q.issues.length)).toEqual([1, 0, 0, 1]);
     expect(paper.questions[0].issues[0]).toMatch(/does not show the marks.* 2 is used/);
-    expect(paper.questions[1].issues[0]).toMatch(/sign mistake/);
+    expect(paper.questions[3].issues[0]).toMatch(/not in the answer key/);
+    expect(paper.questions[1].answer).toBe('x = 2');
   });
   it('checking cannot start before the paper is read', async () => {
     expect((await post('/check').expect(409)).body.code).toBe('KEY_FIRST');
@@ -223,9 +226,6 @@ describe('checking students', () => {
       if (kindOf(body) === 'paper') {
         reply.data.choices = [];
         reply.data.questions = Array.from({ length: 12 }, (_, i) => ({ ...reply.data.questions[0], label: `${i + 1}` }));
-      }
-      if (kindOf(body) === 'key') {
-        reply.data.answers = Array.from({ length: 12 }, (_, i) => ({ ...reply.data.answers[0], label: `${i + 1}` }));
       }
       return reply;
     };

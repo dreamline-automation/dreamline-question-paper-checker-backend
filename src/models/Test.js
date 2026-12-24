@@ -12,7 +12,6 @@ const schema = new mongoose.Schema(
     // What was read from the paper and key, with the teacher's changes. Not used for checking until confirmed.
     paper: {
       type: new mongoose.Schema({
-        extract: mongoose.Schema.Types.Mixed, // first half of the reading, kept so it can continue after an error
         ready: Boolean,
         printedTotal: Number,
         questions: [{ ...questionShape, issues: [String] }],

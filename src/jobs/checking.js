@@ -9,7 +9,7 @@ import { AppError } from '../services/errors.js';
 import { readFile } from '../services/files.js';
 import { useKey } from '../services/key.js';
 import {
-  KEY_SYSTEM, keySchema, MARK_SYSTEM, markSchema, PAPER_SYSTEM, paperSchema,
+  MARK_SYSTEM, markSchema, PAPER_SYSTEM, paperSchema,
 } from '../services/prompts.js';
 
 const { trusted } = mongoose;
@@ -41,41 +41,25 @@ const pagesOf = (test, kind) => Page.find({ test: test._id, kind }).sort({ order
 
 // ---- 1. Question paper and answer key ----
 
+// The answers of the key are used as they are. The paper is not solved, because that costs much more.
 async function readPaper({ test, ask, signal }) {
-  const info = { owner: test.owner, test: test._id, signal };
-  let extract = test.paper?.extract;
-  if (!extract) {
-    const pages = await pagesOf(test, 'paper');
-    if (!pages.length) throw new CheckError('FILES_GONE');
-    extract = await ask({
-      ...info,
-      purpose: 'read paper',
-      system: PAPER_SYSTEM,
-      schema: paperSchema,
-      effort: 'high',
-      content: [...(await numberedImages(pages)), text('List and solve every question of this paper.')],
-      check: (d) => d.questions.length > 0 && d.questions.every((q) => q.maxMarks > 0),
-    });
-    extract.questions = uniqueLabels(extract.questions);
-    await Test.updateOne({ _id: test._id }, { paper: { extract } }); // saved, so Try Again continues from here
-  }
-
+  const pages = await pagesOf(test, 'paper');
   const keyPages = await pagesOf(test, 'key');
-  if (!keyPages.length) throw new CheckError('FILES_GONE');
-  const list = extract.questions.map(({ label, text: question, maxMarks, solution, answer }) => ({ label, question, maxMarks, solution, answer }));
-  const compared = await ask({
-    ...info,
-    purpose: 'read key',
-    system: KEY_SYSTEM,
-    schema: keySchema,
-    effort: 'high',
+  if (!pages.length || !keyPages.length) throw new CheckError('FILES_GONE');
+  const read = await ask({
+    owner: test.owner, test: test._id, signal,
+    purpose: 'read paper',
+    system: PAPER_SYSTEM,
+    schema: paperSchema,
+    effort: 'medium',
     content: [
-      ...(await numberedImages(keyPages)),
-      text(`Questions with separate solutions:\n${JSON.stringify(list, null, 1)}\n\nCompare the answer key with every question.`),
+      text('QUESTION PAPER'), ...(await numberedImages(pages)),
+      text('ANSWER KEY'), ...(await numberedImages(keyPages)),
+      text('List every question of this paper with its answer from the key.'),
     ],
-    check: (d) => list.every((q) => d.answers.some((a) => a.label === q.label)),
+    check: (d) => d.questions.length > 0 && d.questions.every((q) => q.maxMarks > 0 && q.answer.trim()),
   });
-  const paper = { extract, ...buildKey(extract, compared) };
+  const paper = buildKey({ ...read, questions: uniqueLabels(read.questions) });
   await Test.updateOne({ _id: test._id }, { paper });
   // The answers and marks are used right away. If something is missing, the admin is asked for it on the screen.
   await useKey(test, paper).catch((err) => { if (!(err instanceof AppError)) throw err; });
@@ -92,30 +76,17 @@ function uniqueLabels(questions) {
   });
 }
 
-export function buildKey(extract, compared) {
-  const idOf = new Map(extract.questions.map((q, i) => [q.label, `q${i + 1}`]));
-  const questions = extract.questions.map((q) => {
-    const a = compared.answers.find((x) => x.label === q.label);
+function buildKey(read) {
+  const idOf = new Map(read.questions.map((q, i) => [q.label, `q${i + 1}`]));
+  const questions = read.questions.map((q) => {
     const issues = [];
-    if (!(q.maxMarks > 0)) issues.push('The marks for this question are not shown on the paper.');
-    else if (q.marksPrinted === false) issues.push(`The paper does not show the marks of this question, so ${q.maxMarks} is used.`);
-    if (q.problem) issues.push(`The question may have a mistake: ${q.problem}`);
-    if (a.result === 'missing') issues.push('This question is not in the answer key, so it was solved separately.');
-    if (a.result === 'different') issues.push(`The answer key says "${a.keyAnswer}", but solving it gives "${q.answer}". ${a.note ?? ''}`.trim());
-    else if (a.note) issues.push(a.note);
-    return {
-      id: idOf.get(q.label),
-      label: q.label,
-      text: q.text,
-      maxMarks: q.maxMarks > 0 ? q.maxMarks : null,
-      answer: a.answer,
-      marking: a.marking,
-      issues,
-    };
+    if (!q.marksPrinted) issues.push(`The paper does not show the marks of this question, so ${q.maxMarks} is used.`);
+    if (!q.inKey) issues.push('This question is not in the answer key, so the app found the answer itself. Please check it.');
+    return { id: idOf.get(q.label), label: q.label, text: q.text, maxMarks: q.maxMarks, answer: q.answer, marking: q.marking, issues };
   });
   const used = new Set();
   const choices = [];
-  for (const c of extract.choices) {
+  for (const c of read.choices) {
     const options = c.options.map((o) => o.map((l) => idOf.get(l.trim())).filter(Boolean)).filter((o) => o.length);
     const ids = options.flat();
     const valid = options.length > 1 && c.choose >= 1 && c.choose < options.length && new Set(ids).size === ids.length && !ids.some((i) => used.has(i));
@@ -123,7 +94,7 @@ export function buildKey(extract, compared) {
     ids.forEach((i) => used.add(i));
     choices.push({ choose: c.choose, options });
   }
-  return { ready: true, printedTotal: extract.printedTotal, questions, choices };
+  return { ready: true, printedTotal: read.printedTotal, questions, choices };
 }
 
 // ---- 2. Checking one student ----
