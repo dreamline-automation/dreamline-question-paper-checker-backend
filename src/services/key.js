@@ -9,7 +9,7 @@ const plain = ({ questions, choices }) => ({ questions: questions.map(strip), ch
 export function refuseIncompleteKey(questions) {
   for (const q of questions) {
     if (!q.maxMarks) throw new AppError(400, 'NO_MARKS', `Question ${q.label} has no marks. The admin must enter them.`);
-    if (!q.answer) throw new AppError(400, 'NO_ANSWER', `Question ${q.label} has no correct answer. The admin must enter it.`);
+    if (!q.answer) throw new AppError(400, 'NO_ANSWER', `Question ${q.label} is not in the answer key. The admin must open the answers and enter it.`);
   }
 }
 

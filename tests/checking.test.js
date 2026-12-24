@@ -101,10 +101,27 @@ describe('question paper and key', () => {
     const { paper } = await view();
     expect(paper).toMatchObject({ confirmed: true, printedTotal: 10, total: 9 });
     expect(paper.choices).toEqual([{ choose: 1, options: [['q3'], ['q4']] }]);
-    expect(paper.questions.map((q) => q.issues.length)).toEqual([1, 0, 0, 1]);
+    expect(paper.questions.map((q) => q.issues.length)).toEqual([1, 0, 0, 0]);
     expect(paper.questions[0].issues[0]).toMatch(/does not show the marks.* 2 is used/);
-    expect(paper.questions[3].issues[0]).toMatch(/not in the answer key/);
     expect(paper.questions[1].answer).toBe('x = 2');
+  });
+  it('never answers a question that is missing in the key, and waits for the admin', async () => {
+    fake.state.script = (body) => {
+      const reply = goodReply(body);
+      if (kindOf(body) === 'paper') Object.assign(reply.data.questions[1], { inKey: false, answer: 'my own answer', marking: 'my own steps' });
+      return reply;
+    };
+    await post('/read-paper');
+    await work();
+    const { paper } = await view();
+    expect(paper.confirmed).toBe(false);
+    expect(paper.questions[1]).toMatchObject({ answer: '', marking: '' });
+    expect(paper.questions[1].issues[0]).toMatch(/not in the answer key/);
+    expect((await post('/use-key').expect(400)).body.message).toMatch(/Question 2 is not in the answer key/);
+    expect((await post('/check').expect(409)).body.code).toBe('KEY_FIRST');
+    expect((await confirmKey((q) => (q.id === 'q2' ? { ...q, answer: 'x = 5' } : q))).status).toBe(204);
+    expect((await view()).paper.confirmed).toBe(true);
+    expect(fake.calls).toHaveLength(1);
   });
   it('checking cannot start before the paper is read', async () => {
     expect((await post('/check').expect(409)).body.code).toBe('KEY_FIRST');

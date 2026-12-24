@@ -28,7 +28,7 @@
 
 ## Phase 3
 - The paper and key are read together in one request. The key is trusted: the paper is not solved and mistakes in the key
-  are not looked for (owner's decision, to save cost). Only a question that is missing in the key is solved, with a note
+  are not looked for (owner's decision, to save cost). A question that is missing in the key is never solved: checking waits until the admin enters its answer
 - Teacher corrects and confirms questions, answers, marks and choices before checking can start
 - Staff mark where each student starts and choose the name from the list, with the first page shown beside it. The paid
   step that sorted pages and read names was removed (owner's decision, saves about $0.05 for 8 pages)

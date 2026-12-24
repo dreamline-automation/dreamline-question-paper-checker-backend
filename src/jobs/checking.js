@@ -41,7 +41,7 @@ const pagesOf = (test, kind) => Page.find({ test: test._id, kind }).sort({ order
 
 // ---- 1. Question paper and answer key ----
 
-// The answers of the key are used as they are. The paper is not solved, because that costs much more.
+// Only the answers of the key are used. The paper is never solved: that costs much more, and the owner relies on the key.
 async function readPaper({ test, ask, signal }) {
   const pages = await pagesOf(test, 'paper');
   const keyPages = await pagesOf(test, 'key');
@@ -57,7 +57,7 @@ async function readPaper({ test, ask, signal }) {
       text('ANSWER KEY'), ...(await numberedImages(keyPages)),
       text('List every question of this paper with its answer from the key.'),
     ],
-    check: (d) => d.questions.length > 0 && d.questions.every((q) => q.maxMarks > 0 && q.answer.trim()),
+    check: (d) => d.questions.length > 0 && d.questions.every((q) => q.maxMarks > 0 && (!q.inKey || q.answer.trim())),
   });
   const paper = buildKey({ ...read, questions: uniqueLabels(read.questions) });
   await Test.updateOne({ _id: test._id }, { paper });
@@ -81,8 +81,8 @@ function buildKey(read) {
   const questions = read.questions.map((q) => {
     const issues = [];
     if (!q.marksPrinted) issues.push(`The paper does not show the marks of this question, so ${q.maxMarks} is used.`);
-    if (!q.inKey) issues.push('This question is not in the answer key, so the app found the answer itself. Please check it.');
-    return { id: idOf.get(q.label), label: q.label, text: q.text, maxMarks: q.maxMarks, answer: q.answer, marking: q.marking, issues };
+    if (!q.inKey) issues.push('This question is not in the answer key, so the admin must enter the answer.');
+    return { id: idOf.get(q.label), label: q.label, text: q.text, maxMarks: q.maxMarks, answer: q.inKey ? q.answer : '', marking: q.inKey ? q.marking : '', issues };
   });
   const used = new Set();
   const choices = [];

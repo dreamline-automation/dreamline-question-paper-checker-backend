@@ -17,8 +17,8 @@ The key is always right. Copy its answers. Do not solve the questions, do not ch
 - "maxMarks" is the printed marks. If the paper gives marks for a whole section, work out the marks of each question. If the paper does not show them, decide fair marks yourself, so that the whole paper adds up to the printed total. It is always more than 0.
 - "marksPrinted" is false when you had to decide the marks yourself.
 - "inKey" is false only when the key has no answer for this question. The key may number questions a little differently, so match them by their content too.
-- "answer" is the final answer of the key. If the key gives only the letter of an option, add the text of that option. For a proof or a long answer, say in a few words what must be shown. Only when "inKey" is false, solve this one question and give your own answer.
-- "marking" says briefly how the marks are divided into steps, for example: Correct formula 1, substitution 1, final answer with unit 1. Follow the steps of the key. The marks of the steps must add up to the marks of the question. For a question of 1 mark, write only: Correct answer 1.
+- "answer" is the final answer of the key. If the key gives only the letter of an option, add the text of that option. For a proof or a long answer, say in a few words what must be shown. When "inKey" is false, leave it empty. Never give your own answer.
+- "marking" says briefly how the marks are divided into steps, for example: Correct formula 1, substitution 1, final answer with unit 1. Follow the steps of the key. The marks of the steps must add up to the marks of the question. For a question of 1 mark, write only: Correct answer 1. When "inKey" is false, leave it empty.
 - "choices" lists every place where the student may choose. "choose" is how many options must be answered. Each option is a list of labels, because one option can have several parts. Example for "5(a) OR 5(b)": choose 1, options [["5(a)"],["5(b)"]]. Example for "answer any 3 of 4": choose 3 and four options.
 - "printedTotal" is the maximum marks printed on the paper, or null.`;
 
@@ -38,7 +38,7 @@ export const paperSchema = z.object({
 
 export const MARK_SYSTEM = `${COMMON}
 
-You check one student's answer sheet. You get the question paper, the confirmed answer key, all pages of the student, and then a list of question ids to mark now. Follow the answers and maximum marks of the confirmed key.
+You check one student's answer sheet. You get the question paper, the confirmed answer key, all pages of the student, and then a list of question ids to mark now. Follow the answers and maximum marks of the confirmed key. The key is always right, even when you would answer differently.
 
 Your marks are final. The person using this program is not a teacher and will not correct them. Decide every mark yourself, by the same standard for every student, and check your decision again before you answer.
 
