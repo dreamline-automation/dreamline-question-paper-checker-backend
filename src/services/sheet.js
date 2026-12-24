@@ -1,10 +1,11 @@
 import { createSign } from 'node:crypto';
 import { studentKey } from '../models/Result.js';
+import { readStudents, saveToTracker, TESTS } from './tracker.js';
 
 export const TAB = 'Paper Checker';
 export const HEADINGS = [
   'Date', 'Name', 'Roll number', 'Class', 'Subject', 'Test number', 'Marks', 'Maximum marks', 'Percentage',
-  'Topics to improve', 'Question-wise marks', 'Teacher', 'Result ID',
+  'Topics to improve', 'Question-wise marks', 'Teacher', 'Dreamline Tracker', 'Result ID',
 ];
 const ID = 'Result ID';
 
@@ -15,6 +16,7 @@ const MESSAGES = {
   NOT_FOUND: 'The Google Sheet was not found. It may be deleted, or its ID is wrong.',
   NOT_A_SHEET: 'This file is not a real Google Sheet. Open it, then choose File > Save as Google Sheets, and use the new link.',
   HEADING: `The heading "${ID}" is missing in the first row of the "${TAB}" tab. Put it back, or rename the tab and a new one will be made.`,
+  TESTS_HEADING: `A heading in the first row of the "${TESTS}" tab was changed. Put the old headings back.`,
   BUSY: 'Google is not answering right now. The app will try again by itself.',
   REFUSED: 'Google refused the change. The exact reason is in the backend window.',
 };
@@ -112,6 +114,9 @@ export function createSheet(env, { fetch = globalThis.fetch, stillExists = async
   // RAW: names and notes are saved as plain text, so they can never run as a formula.
   const append = (rows) => google('POST', `/values/${tab}!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { values: rows });
 
+  const read = async (name, range) => (await google('GET', `/values/${encodeURIComponent(`'${name}'!${range}`)}`)).values ?? [];
+  const tracker = { google, read, fail: (code) => new SheetError(code) };
+
   // Makes the tab and its headings when needed, then returns everything in it.
   async function open() {
     const { sheets } = await google('GET', '?fields=sheets.properties.title');
@@ -128,7 +133,8 @@ export function createSheet(env, { fetch = globalThis.fetch, stillExists = async
   }
 
   // Updates the row of each result, or adds one when it has no row yet.
-  async function save(rows) {
+  async function save(results) {
+    const rows = results.map(({ result, owner }) => toRow(result, owner));
     const grid = await open();
     const heads = grid[0]; // the owner may move columns, or add their own
     const cell = (row, name) => row[heads.indexOf(name)] ?? '';
@@ -139,15 +145,28 @@ export function createSheet(env, { fetch = globalThis.fetch, stillExists = async
     ]);
     const byPerson = new Map(grid.slice(1).map((row, i) => [personOf((n) => cell(row, n)), { number: i + 2, id: cell(row, ID) }]));
 
-    const changes = [];
-    const added = [];
+    const numbers = new Map();
+    const replaced = new Map(); // new result > the deleted one it takes the place of
     for (const row of rows) {
       let number = byId.get(row[ID]);
       if (!number) {
         // The result was deleted in the app and made again: use its old row.
         const old = byPerson.get(personOf((n) => row[n]));
-        if (old && !(await stillExists(old.id))) number = old.number;
+        if (old && !(await stillExists(old.id))) {
+          number = old.number;
+          replaced.set(row[ID], old.id);
+        }
       }
+      numbers.set(row, number);
+    }
+
+    // First the tracker: if it fails, this tab still knows the old results and everything is tried again.
+    const done = await saveToTracker(tracker, results, replaced);
+    const changes = [];
+    const added = [];
+    for (const row of rows) {
+      const number = numbers.get(row);
+      row['Dreamline Tracker'] = done[row[ID]] ?? '';
       if (!number) added.push(heads.map((h) => row[h] ?? null)); // null leaves the owner's own columns alone
       else heads.forEach((h, i) => { if (h in row) changes.push({ range: `'${TAB}'!${columnName(i)}${number}`, values: [[row[h]]] }); });
     }
@@ -155,5 +174,5 @@ export function createSheet(env, { fetch = globalThis.fetch, stillExists = async
     if (added.length) await append(added);
   }
 
-  return { open, save };
+  return { open, save, students: () => readStudents(tracker) };
 }

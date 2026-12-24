@@ -114,7 +114,7 @@ describe('attacks on the addresses', () => {
     ['put', `/api/tests/${X}/order`], ['post', `/api/tests/${X}/students`], ['post', `/api/tests/${X}/read-paper`], ['put', `/api/tests/${X}/key`], ['post', `/api/tests/${X}/use-key`],
     ['post', `/api/tests/${X}/read-sheets`], ['post', `/api/tests/${X}/check`], ['get', `/api/tests/${X}/students/${X}`],
     ['patch', `/api/tests/${X}/students/${X}/questions/q1`], ['put', `/api/tests/${X}/students/${X}/details`], ['post', `/api/tests/${X}/students/${X}/approve`],
-    ['get', '/api/results'], ['get', `/api/results/${X}/report`], ['delete', `/api/results/${X}`],
+    ['get', '/api/students'], ['get', '/api/results'], ['get', `/api/results/${X}/report`], ['delete', `/api/results/${X}`],
   ];
 
   it('every address needs login', async () => {

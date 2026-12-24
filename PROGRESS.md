@@ -33,6 +33,9 @@
 - Step marks, other correct methods, repeated answers, crossed-out work, choices and extra attempts
 - All marks, limits, totals and percentages are calculated in `src/services/score.js`, never by the checking service
 - Saved after every 8 questions; Try Again continues from there; finished work is never paid for twice
+- A group of questions without a usable answer is split and tried again on the cheaper model. The expensive model gets
+  only the questions that still fail, together at the end
+- Students of one test share the stored question paper, also when they are checked at the same time
 - Busy: retries with longer waits, then the next model. Wrong key or no credit: stops at once and tells the admin
 - Monthly limit and the cost of each check are on the admin's "Cost and problems" screen
 
@@ -96,6 +99,15 @@ To check on the live server: HTTPS, and the visitor address behind the hosting s
 - Reading the paper, using its answers and checking the students start by themselves
 - Staff do not see the answers screen; the admin still does
 - Login lasts 30 days instead of 7. The admin can block an account at once if a phone is lost
+
+## Dreamline Tracker
+- Approved results go into the **Tests** tab of the Dreamline Tracker; Test Register and Tests (Date-wise) fill themselves
+- The student is chosen from the tracker's own list (`GET /api/students`)
+- Checked with one real result
+
+## Cost
+- First real test (53 questions, 1 student, 8 answer pages): $1.18, of which about $0.50 was one group of questions that
+  failed twice and was then done by the expensive model. Changed as described in Phase 3; not yet measured on a real paper
 
 ## To confirm with real papers
 - Quality of checking on real handwriting, in English and Hindi, and the real cost per student

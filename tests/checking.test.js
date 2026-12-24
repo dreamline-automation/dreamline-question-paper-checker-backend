@@ -183,6 +183,46 @@ describe('checking students', () => {
     expect((await view()).students.every((s) => s.checked)).toBe(true);
     expect(await Usage.countDocuments({ result: /unusable/ })).toBe(2); // these also cost money
   });
+  it('splits a group that fails, and uses the expensive model once, only for what still fails', async () => {
+    await readyToCheck();
+    const idsOf = (body) => body.messages[0].content.at(-1).text.match(/q\d+(?= \()/g).join();
+    const failed = { stop: 'schema_enforcement_failed', text: '{"answers": [' };
+    fake.state.script = (body) => (body.model === 'claude-sonnet-5-6' && idsOf(body).includes('q2') ? failed : goodReply(body));
+    await post('/check');
+    await processNextJob(ask);
+    expect(fake.calls.map((c) => [c.model.split('-')[1], idsOf(c)])).toEqual([
+      ['sonnet', 'q1,q2,q3,q4'], ['sonnet', 'q1,q2'], ['sonnet', 'q1'], ['sonnet', 'q2'], ['sonnet', 'q2'], ['sonnet', 'q3,q4'], ['opus', 'q2'],
+    ]);
+    // The beginning stays the same, so it is read at the low price. The single last request does not pay to store it.
+    const beginning = (c) => JSON.stringify(c.messages[0].content.slice(0, -1));
+    expect(new Set(fake.calls.slice(0, 6).map(beginning)).size).toBe(1);
+    expect(JSON.stringify(fake.calls[6].messages)).not.toContain('cache_control');
+    expect((await view()).students[0]).toMatchObject({ checked: true, score: { total: 3, maximum: 9 } });
+  });
+  it('stops splitting when nothing works, and keeps the cost low', async () => {
+    await readyToCheck();
+    fake.state.script = () => ({ stop: 'schema_enforcement_failed', text: '' });
+    await post('/check');
+    await processNextJob(ask);
+    expect(fake.calls).toHaveLength(13); // 4 questions: 1 + 2 + 4 × 2, then 2 on the last model
+    expect((await view()).students[0]).toMatchObject({ checked: false, job: { status: 'failed' } });
+  });
+  it('students checked together do not each pay for the question paper', async () => {
+    await readyToCheck();
+    let running = 0;
+    let most = 0;
+    fake.state.script = async (body) => {
+      most = Math.max(most, ++running);
+      await new Promise((r) => setTimeout(r, 300));
+      running--;
+      return goodReply(body);
+    };
+    await post('/check');
+    await Promise.all([processNextJob(ask), processNextJob(ask)]);
+    expect(fake.calls).toHaveLength(2);
+    expect(most).toBe(1);
+    expect((await view()).students.every((s) => s.checked)).toBe(true);
+  });
   it('Try Again continues from where it stopped', async () => {
     fake.state.script = (body) => {
       const reply = goodReply(body);

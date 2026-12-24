@@ -1,7 +1,6 @@
 import mongoose from 'mongoose';
 import { Result } from '../models/Result.js';
 import { SheetState } from '../models/SheetState.js';
-import { toRow } from '../services/sheet.js';
 
 const { trusted } = mongoose;
 const MINUTE = 60_000;
@@ -24,7 +23,11 @@ export async function syncSheet(sheet) {
 
   const results = await Result.find(PENDING).sort({ approvedAt: 1 }).limit(BATCH).populate('owner', 'name');
   try {
-    await sheet.save(results.map((r) => toRow(r, r.owner?.name ?? '')));
+    await sheet.save(await Promise.all(results.map(async (r) => ({
+      result: r,
+      owner: r.owner?.name ?? '',
+      siblings: (await Result.distinct('_id', { test: r.test, _id: trusted({ $ne: r._id }) })).map(String), // other students of this test
+    }))));
   } catch (err) {
     console.error('Google Sheet was not updated, will try again:', err.message);
     const wait = Math.min(MINUTE * 2 ** state.tries, 60 * MINUTE);

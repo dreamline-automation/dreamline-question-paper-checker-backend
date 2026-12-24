@@ -2,9 +2,14 @@ import { AppError } from '../services/errors.js';
 import { findSessionUser } from '../services/sessions.js';
 
 // Requests that change something must come from our own website.
-export const sameOriginOnly = (env) => (req, _res, next) => {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.get('origin') === env.APP_ORIGIN) return next();
-  next(new AppError(403, 'BAD_ORIGIN', 'This request was not allowed.'));
+export const sameOriginOnly = (env) => {
+  const allowed = [env.APP_ORIGIN];
+  // The app runs only for this computer (for example behind a temporary link), so its own address works too.
+  if (env.HOST === '127.0.0.1') allowed.push(`http://localhost:${env.PORT}`);
+  return (req, _res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || allowed.includes(req.get('origin'))) return next();
+    next(new AppError(403, 'BAD_ORIGIN', `Please open the app at ${env.APP_ORIGIN} and try again.`));
+  };
 };
 
 export const requireLogin = (env) => async (req, _res, next) => {

@@ -90,7 +90,7 @@ slightly over it). For a second safety net, also set a spend limit in the Billin
 
 You need this only once.
 
-1. Make a new Google Sheet and copy its link.
+1. Copy the link of your Google Sheet: the **Dreamline Tracker**, or a new empty sheet.
 2. Open https://console.cloud.google.com, sign in, and create a project (for example "Paper Checker").
 3. Open https://console.cloud.google.com/apis/library/sheets.googleapis.com, choose that project and press **Enable**.
 4. Open https://console.cloud.google.com/iam-admin/serviceaccounts and press **Create service account**. Give it any name,
@@ -103,6 +103,17 @@ You need this only once.
    ```
 
 7. Delete the downloaded file and empty the bin.
+
+**With the Dreamline Tracker**, every result is also added to its **Tests** tab, and the tabs calculated from it (Students,
+Test Register, Student Journey) update by themselves:
+
+- The app adds one column, **Paper Checker ID**, at the end of Tests. Keep it: it is how a recheck finds the same row.
+- Staff choose the student from the **Students** tab. The teacher comes from **Batches**, the subject from **Lists**.
+- The test type is "Unit Test". You can change the type, date, chapter and teacher in the sheet; the app does not change them
+  again, and students added later to the same test get the changed ones. So **Test Register** shows one line for each test.
+- If a student is not found, the "Dreamline Tracker" column of the Paper Checker tab says so. Choose the student in the app
+  and make the report again.
+- Deleting a result in the app does not delete its row.
 
 Results go to the "Paper Checker" tab, one row for each student and test. Approving again updates the same row. You can
 sort rows, move columns and add your own columns. Do not change the headings, and keep the "Result ID" column (you may

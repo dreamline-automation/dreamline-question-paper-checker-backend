@@ -15,7 +15,7 @@ try {
   });
   const stopJobs = startJobs(env);
   // On your own computer, other people on the same Wi-Fi cannot open the backend.
-  const host = env.NODE_ENV === 'production' ? undefined : '127.0.0.1';
+  const host = env.HOST ?? (env.NODE_ENV === 'production' ? undefined : '127.0.0.1');
   const server = app.listen(env.PORT, host, (err) => {
     if (err) {
       console.error(err.code === 'EADDRINUSE' ? `Port ${env.PORT} is already in use. Close the other window first.` : err);

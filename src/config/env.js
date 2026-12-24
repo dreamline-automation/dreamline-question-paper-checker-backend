@@ -4,6 +4,7 @@ const optional = z.string().trim().optional().transform((v) => v || undefined);
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
+  HOST: optional, // set to 127.0.0.1 when only a program on this computer may reach the app
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, 'must start with mongodb:// or mongodb+srv://'),
   SIGNUP_SECRET: z.string().min(12, 'must have at least 12 characters'),
   ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email('must be a valid email')),

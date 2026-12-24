@@ -16,6 +16,7 @@ const { trusted } = mongoose;
 const LEASE = 3 * 60_000;
 const SHEET_BATCH = 20;
 const QUESTION_BATCH = 8;
+const MAX_UNUSABLE = 10; // for one student; after this, smaller groups are not tried any more
 const CACHE = { cache_control: { type: 'ephemeral' } };
 
 const text = (value) => ({ type: 'text', text: value });
@@ -165,6 +166,24 @@ async function readSheets({ test, ask, signal }) {
 
 // ---- 3. Checking one student ----
 
+// The first request of a test stores the question paper at the service. Other students of the same test
+// wait for it, because reading the stored copy costs far less than sending the paper again.
+const storing = new Map();
+async function afterPaperIsStored(test, work) {
+  const id = String(test._id);
+  if (storing.has(id)) {
+    await storing.get(id);
+    return work();
+  }
+  const current = work();
+  storing.set(id, current.then(() => {}, () => {}));
+  try {
+    return await current;
+  } finally {
+    storing.delete(id);
+  }
+}
+
 async function checkStudent({ test, submission, ask, signal }) {
   if (!submission || !test.key) return;
   const { questions, choices } = test.key.toObject();
@@ -185,8 +204,10 @@ async function checkStudent({ test, submission, ask, signal }) {
   const sheet = [text('STUDENT ANSWER SHEET'), ...(await numberedImages(pages, LARGE))];
   Object.assign(sheet.at(-1), CACHE);
 
-  for (let i = 0; i < left.length; i += QUESTION_BATCH) {
-    const batch = left.slice(i, i + QUESTION_BATCH);
+  const start = [...sameForAll, ...sheet];
+
+  // Marks some questions and saves them, so Try Again continues from here. Returns false when the work is out of date.
+  async function mark(batch, { content = start, ...options }) {
     const ids = batch.map((q) => q.id);
     const result = await ask({
       owner: test.owner, test: test._id, submission: submission._id, signal,
@@ -195,22 +216,53 @@ async function checkStudent({ test, submission, ask, signal }) {
       schema: markSchema,
       effort: 'medium',
       content: [
-        ...sameForAll,
-        ...sheet,
+        ...content,
         text(`Mark these questions now: ${batch.map((q) => `${q.id} (question ${q.label}, maximum ${q.maxMarks})`).join('; ')}.`),
       ],
       check: (d) =>
         ids.every((id) => d.answers.filter((a) => a.questionId === id).length === 1) &&
         d.answers.every((a) => a.attempts.every((t) => t.page >= 1 && t.page <= pages.length)),
+      ...options,
     });
     const answers = result.answers.filter((a) => ids.includes(a.questionId));
-    // Saved after every few questions, so Try Again continues from here.
     const saved = await Submission.updateOne(
       { _id: submission._id, 'answers.questionId': trusted({ $nin: ids }) },
       { $push: { answers: { $each: answers } }, $addToSet: { unmatched: { $each: result.unmatched } } },
     );
-    if (!saved.matchedCount) return; // the student or the key was changed meanwhile
+    return saved.matchedCount > 0; // 0 when the student or the key was changed meanwhile
   }
+
+  // A group without a usable answer is halved and tried again on the cheap model, down to single questions.
+  // The other model costs much more, so it gets only the questions that still fail, together at the end.
+  const waiting = inGroups(left);
+  const difficult = [];
+  let unusable = 0;
+  let first = true;
+  while (waiting.length) {
+    const batch = waiting.shift();
+    try {
+      const work = () => mark(batch, { giveUpAfter: batch.length > 1 ? 1 : 2 });
+      if (!(await (first ? afterPaperIsStored(test, work) : work()))) return;
+    } catch (err) {
+      if (!(err instanceof CheckError) || err.code !== 'BAD_OUTPUT') throw err;
+      unusable++;
+      const half = Math.ceil(batch.length / 2);
+      if (batch.length > 1 && unusable < MAX_UNUSABLE) waiting.unshift(batch.slice(0, half), batch.slice(half));
+      else difficult.push(...batch);
+    }
+    first = false;
+  }
+
+  const groups = inGroups(difficult);
+  // Storing the pages costs extra and only helps when they are sent more than once.
+  const content = groups.length > 1 ? start : start.map(({ cache_control, ...block }) => block);
+  for (const batch of groups) if (!(await mark(batch, { content, lastResort: true }))) return;
+}
+
+function inGroups(questions) {
+  const groups = [];
+  for (let i = 0; i < questions.length; i += QUESTION_BATCH) groups.push(questions.slice(i, i + QUESTION_BATCH));
+  return groups;
 }
 
 const HANDLERS = { readPaper, readSheets, checkStudent };

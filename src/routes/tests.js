@@ -16,7 +16,7 @@ import { MAX_FILE_BYTES, MAX_PAGES, MAX_STUDENT_PAGES } from '../services/limits
 
 const { trusted } = mongoose;
 const text = (label, max) => z.string(`Enter the ${label}.`).trim().min(1, `Enter the ${label}.`).max(max, `The ${label} is too long.`);
-const testSchema = z.object({ className: text('class', 30), subject: text('subject', 60), testNumber: text('test number', 30) });
+const testSchema = z.object({ className: text('class', 30), subject: text('subject', 60), testNumber: text('test name or number', 60) });
 const id = z.string().regex(/^[a-f0-9]{24}$/, 'Not found.');
 const uploadSchema = z.object({
   kind: z.enum(KINDS, 'Choose what you are uploading.'),

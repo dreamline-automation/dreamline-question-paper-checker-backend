@@ -119,7 +119,7 @@ From now on use only the live address. Close the two windows on your computer: i
 |---|---|
 | "Some settings in the .env file are missing or wrong" in the log | It names the setting. Correct it in Variables. |
 | "Could not connect to the database" | Check Step 1 and the password in `MONGODB_URI`. |
-| "This request was not allowed" when you log in | `APP_ORIGIN` is not exactly the web address in your browser. |
+| "Please open the app at …" when you log in | `APP_ORIGIN` is not exactly the web address in your browser. |
 | "Too many attempts" for everybody | `TRUST_PROXY` is wrong. See Step 4. |
 | The app restarts during a big PDF | The server has too little memory. Use at least 1 GB. |
 | A key was shown to someone | Make a new key, change it in Variables and in `.env`, and delete the old key. |

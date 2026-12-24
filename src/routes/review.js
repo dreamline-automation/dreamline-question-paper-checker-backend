@@ -22,7 +22,7 @@ const detailsSchema = z.object({
   rollNo: z.string().trim().max(30, 'The roll number is too long.').default(''),
   className: field('class', 30),
   subject: field('subject', 60),
-  testNumber: field('test number', 30),
+  testNumber: field('test name or number', 60),
 });
 
 // Details confirmed by the teacher, or a first suggestion from the answer sheet and the test.
@@ -30,7 +30,8 @@ function detailsOf(student, test) {
   if (student.confirmedDetails) return { ...student.confirmedDetails, confirmed: true };
   const read = student.details ?? {};
   const pick = (name) => read[name] || test[name];
-  return { name: read.name ?? '', rollNo: '', className: pick('className'), subject: pick('subject'), testNumber: pick('testNumber'), confirmed: false };
+  // The test's own name is used, so every student of a test gets the same one in the Google Sheet.
+  return { name: read.name ?? '', rollNo: '', className: pick('className'), subject: pick('subject'), testNumber: test.testNumber, confirmed: false };
 }
 
 export async function reviewView(test, doc) {

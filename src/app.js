@@ -10,6 +10,7 @@ import { requireLogin, requireOwnPassword, sameOriginOnly } from './middleware/s
 import { adminRoutes } from './routes/admin.js';
 import { accountRoutes, publicAuthRoutes } from './routes/auth.js';
 import { resultRoutes } from './routes/results.js';
+import { studentRoutes } from './routes/students.js';
 import { testRoutes } from './routes/tests.js';
 import { AppError } from './services/errors.js';
 
@@ -73,6 +74,7 @@ export function createApp(env, logTo) {
   api.use('/admin', adminRoutes(env));
   api.use('/tests', testRoutes(env));
   api.use('/results', resultRoutes());
+  api.use('/students', studentRoutes(env));
   api.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Not found.')));
 
   app.use('/api', api);
