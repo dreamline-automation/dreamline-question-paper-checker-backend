@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { validate } from '../middleware/security.js';
+import { requireAdmin, validate } from '../middleware/security.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Result, studentKey } from '../models/Result.js';
 import { Submission } from '../models/Submission.js';
@@ -73,8 +73,8 @@ export function addReviewRoutes(router) {
 
   router.get('/:id/students/:studentId', async (req, res) => res.json(await reviewView(req.test, await load(req))));
 
-  // Change one question. Sending nothing means "I looked at it and it is correct".
-  router.patch('/:id/students/:studentId/questions/:questionId', async (req, res) => {
+  // Marks are decided by the checking. Only the admin can change them.
+  router.patch('/:id/students/:studentId/questions/:questionId', requireAdmin, async (req, res) => {
     const input = validate(changeSchema, req.body);
     const student = await load(req);
     await refuseWhileReading(req.test, 'answers');
@@ -97,9 +97,6 @@ export function addReviewRoutes(router) {
       for (const r of student.reviews) if (group?.options.flat().includes(r.questionId) && !own.includes(r.questionId)) r.preferred = false;
     }
     Object.assign(review, input);
-    const row = scoreSheet(req.test.key.toObject(), student.toObject().answers, student.toObject().reviews).rows.find((r) => r.questionId === question.id);
-    if (row.marks === null && input.picked === undefined) throw new AppError(400, 'MARKS_NEEDED', 'This answer could not be read. Please enter the marks.');
-    review.reviewed = row.marks !== null;
     student.approvedAt = null;
     await save(student);
     res.json(await reviewView(req.test, student));
@@ -121,8 +118,8 @@ export function addReviewRoutes(router) {
     const details = student.toObject().confirmedDetails;
     if (!details) throw new AppError(400, 'DETAILS', 'Please check and save the student details first.');
     const { answers, reviews } = student.toObject();
+    if (req.test.key.questions.some((q) => !answers.some((a) => a.questionId === q.id))) throw new AppError(409, 'NOT_CHECKED', 'This paper is not fully checked yet. Please check it first.');
     const score = scoreSheet(req.test.key.toObject(), answers, reviews);
-    if (score.needsReview) throw new AppError(400, 'REVIEW_FIRST', 'Please go through the questions marked in yellow first.');
 
     const key = studentKey(details);
     const other = await Result.findOne({ owner: req.test.owner, studentKey: key });

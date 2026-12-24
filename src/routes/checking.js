@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { ACTIVE, startJob } from '../jobs/checking.js';
-import { validate } from '../middleware/security.js';
+import { requireAdmin, validate } from '../middleware/security.js';
 import { Job } from '../models/Job.js';
 import { Page } from '../models/Page.js';
 import { Submission } from '../models/Submission.js';
@@ -95,8 +95,8 @@ function studentView(s, test, job, user) {
   const view = { ...s.toPublic(), checkedQuestions: s.answers.length, allQuestions: all, checked, approved: Boolean(s.approvedAt), job: jobView(job, user) };
   if (s.confirmedDetails) view.details.name = s.confirmedDetails.name;
   if (checked && test.keyConfirmed) {
-    const { total, maximum, percentage, needsReview } = scoreSheet(test.key.toObject(), s.toObject().answers, s.toObject().reviews);
-    view.score = { total, maximum, percentage, needsReview };
+    const { total, maximum, percentage, hardToRead } = scoreSheet(test.key.toObject(), s.toObject().answers, s.toObject().reviews);
+    view.score = { total, maximum, percentage, hardToRead };
   }
   return view;
 }
@@ -118,31 +118,42 @@ export function addCheckingRoutes(router) {
     res.status(202).end();
   });
 
-  // Save the teacher's changes, or confirm the key.
-  router.put('/:id/key', async (req, res) => {
-    const input = validate(keySchema, req.body);
-    if (!req.test.paper?.ready) throw new AppError(409, 'NOT_READY', 'The question paper has not been read yet.');
-    await refuseWhileReading(req.test, 'paper');
-    const { questions, choices } = cleanKey(input);
-    const draft = { 'paper.questions': questions, 'paper.choices': choices };
-    if (!input.confirm) {
-      await Test.updateOne({ _id: req.test._id }, { ...draft, keyConfirmed: false });
-      return res.status(204).end();
-    }
-
+  // From now on, papers are checked with these answers and marks.
+  const useKey = async (test, questions, choices) => {
     for (const q of questions) {
-      if (!q.maxMarks) throw new AppError(400, 'NO_MARKS', `Enter the marks for question ${q.label}.`);
-      if (!q.answer) throw new AppError(400, 'NO_ANSWER', `Enter the correct answer for question ${q.label}.`);
+      if (!q.maxMarks) throw new AppError(400, 'NO_MARKS', `Question ${q.label} has no marks. The admin must enter them.`);
+      if (!q.answer) throw new AppError(400, 'NO_ANSWER', `Question ${q.label} has no correct answer. The admin must enter it.`);
     }
     const key = { questions: questions.map(strip), choices };
-    const same = new Map((req.test.key?.toObject().questions ?? []).map((q) => [q.id, JSON.stringify(strip(q))]));
+    const same = new Map((test.key?.toObject().questions ?? []).map((q) => [q.id, JSON.stringify(strip(q))]));
     const unchanged = key.questions.filter((q) => same.get(q.id) === JSON.stringify(q)).map((q) => q.id);
     // Only questions that changed must be checked again.
     const redo = { questionId: { $nin: unchanged } };
-    await Submission.updateMany({ test: req.test._id }, { $pull: { answers: redo, reviews: redo } });
+    await Submission.updateMany({ test: test._id }, { $pull: { answers: redo, reviews: redo } });
     // Totals may change, so approved students must be approved again.
-    if (JSON.stringify(key) !== JSON.stringify(plainKey(req.test.key))) await Submission.updateMany({ test: req.test._id }, { approvedAt: null });
-    await Test.updateOne({ _id: req.test._id }, { ...draft, key, keyConfirmed: true });
+    if (JSON.stringify(key) !== JSON.stringify(plainKey(test.key))) await Submission.updateMany({ test: test._id }, { approvedAt: null });
+    await Test.updateOne({ _id: test._id }, { 'paper.questions': questions, 'paper.choices': choices, key, keyConfirmed: true });
+  };
+  const paperIsRead = async (test) => {
+    if (!test.paper?.ready) throw new AppError(409, 'NOT_READY', 'The question paper has not been read yet.');
+    await refuseWhileReading(test, 'paper');
+  };
+
+  // Continue with the answers and marks as they were decided. Nothing can be changed here.
+  router.post('/:id/use-key', async (req, res) => {
+    await paperIsRead(req.test);
+    const { questions, choices } = req.test.paper.toObject();
+    await useKey(req.test, questions, choices.map(({ choose, options }) => ({ choose, options })));
+    res.status(204).end();
+  });
+
+  // The admin's changes.
+  router.put('/:id/key', requireAdmin, async (req, res) => {
+    const input = validate(keySchema, req.body);
+    await paperIsRead(req.test);
+    const { questions, choices } = cleanKey(input);
+    if (input.confirm) await useKey(req.test, questions, choices);
+    else await Test.updateOne({ _id: req.test._id }, { 'paper.questions': questions, 'paper.choices': choices, keyConfirmed: false });
     res.status(204).end();
   });
 

@@ -13,14 +13,16 @@ describe('marks', () => {
     expect(attemptMarks(attempt(0, { steps: [{ outOf: 2, marks: -5 }, { outOf: -3, marks: 2 }, { outOf: 2, marks: 1.5 }] }), 4)).toBe(1.5);
     expect(attemptMarks(attempt(0, { steps: [{ outOf: 2, marks: NaN }] }), 4)).toBe(0);
   });
-  it('are left to the teacher when the answer cannot be read', () => {
+  it('are never given for an answer that cannot be read', () => {
     const r = scoreSheet({ questions: [q('q1')], choices: [] }, [answer('q1', attempt(4, { readable: 'no' }))]);
-    expect(row(r, 'q1')).toMatchObject({ marks: null, flags: ['unreadable'] });
-    expect(r).toMatchObject({ total: 0, needsReview: 1 });
+    expect(row(r, 'q1')).toMatchObject({ marks: 0, flags: ['unreadable'] });
+    expect(r).toMatchObject({ total: 0, hardToRead: 1 });
+    const again = scoreSheet({ questions: [q('q1')], choices: [] }, [answer('q1', attempt(4, { readable: 'no' }), attempt(3, { page: 2 }))]);
+    expect(row(again, 'q1')).toMatchObject({ marks: 3, picked: 1 });
   });
   it('adds up total and percentage', () => {
     const r = scoreSheet({ questions: [q('q1'), q('q2'), q('q3', 1)], choices: [] }, [answer('q1', attempt(2.5)), answer('q2'), answer('q3', attempt(1))]);
-    expect(r).toMatchObject({ total: 3.5, maximum: 9, percentage: 38.89, needsReview: 0 });
+    expect(r).toMatchObject({ total: 3.5, maximum: 9, percentage: 38.89, hardToRead: 0 });
     expect(row(r, 'q2').status).toBe('notAttempted');
   });
 });

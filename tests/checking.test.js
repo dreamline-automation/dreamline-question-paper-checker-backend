@@ -51,7 +51,7 @@ const confirmKey = async (edit = (q) => q) => {
     confirm: true,
     questions: paper.questions.map(edit),
     choices: paper.choices.map((c) => ({ ...c, options: c.options.map((o) => o.map((id) => label.get(id))) })),
-  }, teacher);
+  }, admin);
 };
 const confirmStudents = async () => {
   const groups = [];
@@ -64,7 +64,7 @@ const confirmStudents = async () => {
 async function readyToCheck() {
   await post('/read-paper').expect(202);
   await work();
-  await (await confirmKey());
+  await post('/use-key').expect(204);
   await post('/read-sheets').expect(202);
   await work();
   expect((await confirmStudents()).status).toBe(200);
@@ -98,7 +98,8 @@ describe('question paper and key', () => {
     const { paper } = await view();
     expect(paper).toMatchObject({ confirmed: false, printedTotal: 10, total: 9 });
     expect(paper.choices).toEqual([{ choose: 1, options: [['q3'], ['q4']] }]);
-    expect(paper.questions.map((q) => q.issues.length)).toEqual([0, 1, 0, 1]);
+    expect(paper.questions.map((q) => q.issues.length)).toEqual([1, 1, 0, 1]);
+    expect(paper.questions[0].issues[0]).toMatch(/does not show the marks.* 2 is used/);
     expect(paper.questions[1].issues[0]).toMatch(/sign mistake/);
   });
   it('checking cannot start before the teacher confirms', async () => {
@@ -111,6 +112,17 @@ describe('question paper and key', () => {
     expect((await confirmKey((q) => ({ ...q, label: 'same' }))).status).toBe(400);
     expect((await confirmKey((q) => ({ ...q, maxMarks: -1 }))).status).toBe(400);
     expect((await view()).paper.confirmed).toBe(false);
+  });
+  it('is used as decided, and only the admin can change it', async () => {
+    expect((await post('/use-key').expect(409)).body.code).toBe('NOT_READY');
+    await post('/read-paper');
+    await work();
+    const { paper } = await view();
+    expect((await send('put', `${url}/key`, { confirm: true, questions: paper.questions, choices: [] }, teacher)).body.code).toBe('ADMIN_ONLY');
+    await post('/use-key', { questions: [] }).expect(204);
+    const after = (await view()).paper;
+    expect(after).toMatchObject({ confirmed: true, total: 9 });
+    expect(after.questions).toEqual(paper.questions);
   });
   it('must be read again after the paper changes', async () => {
     await post('/read-paper');
@@ -146,7 +158,7 @@ describe('checking students', () => {
     await post('/check').expect(202);
     await work();
     const { students } = await view();
-    expect(students.map((s) => s.score)).toEqual(Array(2).fill({ total: 3, maximum: 9, percentage: 33.33, needsReview: 0 }));
+    expect(students.map((s) => s.score)).toEqual(Array(2).fill({ total: 3, maximum: 9, percentage: 33.33, hardToRead: 0 }));
     const { body } = await teacher.get(`${url}/students/${students[0].id}`).expect(200);
     expect(body.score.rows.map((r) => r.status)).toEqual(['counted', 'counted', 'counted', 'notNeeded']);
     expect(await Usage.countDocuments({ purpose: 'check answers' })).toBe(2);

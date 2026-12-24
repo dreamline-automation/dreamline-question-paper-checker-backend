@@ -46,7 +46,7 @@ const lastText = (body) => body.messages[0].content.at(-1).text;
 export function goodReply(body) {
   const kind = kindOf(body);
   if (kind === 'paper') {
-    const question = (label, maxMarks, over) => ({ label, text: `Question ${label}`, maxMarks, solution: 'working', answer: `x = ${label}`, problem: null, ...over });
+    const question = (label, maxMarks, over) => ({ label, text: `Question ${label}`, maxMarks, marksPrinted: label !== '1', solution: 'working', answer: `x = ${label}`, problem: null, ...over });
     return { data: {
       printedTotal: 10,
       questions: [question('1', 2), question('2', 3), question('3', 4), question('3 OR', 4)],

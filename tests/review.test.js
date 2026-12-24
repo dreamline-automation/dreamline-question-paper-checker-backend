@@ -25,13 +25,11 @@ const full = () => [
   { questionId: 'q4', topic: 'Circles', attempts: [attempt(4, { position: 5 })] },
 ];
 const path = (s, rest = '') => `/api/tests/${test.id}/students/${s.id}${rest}`;
-const change = (s, q, body, agent = teacher) => send('patch', path(s, `/questions/${q}`), body, agent);
+const change = (s, q, body, agent = admin) => send('patch', path(s, `/questions/${q}`), body, agent);
 const saveDetails = (s, over = {}) => send('put', path(s, '/details'), { ...details, ...over }, teacher);
 const approve = (s) => send('post', path(s, '/approve'), {}, teacher);
 async function finish(s, over) {
-  await change(s, 'q1', {}).expect(200);
   await change(s, 'q2', { marks: 1.5 }).expect(200);
-  await change(s, 'q4', {}).expect(200);
   await saveDetails(s, over).expect(200);
   return approve(s);
 }
@@ -55,13 +53,13 @@ beforeEach(async () => {
 });
 
 describe('review', () => {
-  it('counts the first answer until the teacher chooses another', async () => {
+  it('counts the first answer until the admin chooses another', async () => {
     const s = await makeStudent(1, full());
     let { score } = (await teacher.get(path(s)).expect(200)).body;
-    expect(score.rows.map((r) => r.marks)).toEqual([2, null, 3, 0]);
-    expect(score.needsReview).toBe(3);
+    expect(score.rows.map((r) => r.marks)).toEqual([2, 0, 3, 0]);
+    expect(score.hardToRead).toBe(1);
     ({ score } = (await change(s, 'q1', { picked: 1 }).expect(200)).body);
-    expect(score.rows[0]).toMatchObject({ marks: 4, picked: 1, needsReview: false });
+    expect(score.rows[0]).toMatchObject({ marks: 4, picked: 1 });
     ({ score } = (await change(s, 'q4', { preferred: true }).expect(200)).body);
     expect(score.rows.slice(2).map((r) => [r.status, r.marks])).toEqual([['extra', 0], ['counted', 4]]);
     ({ score } = (await change(s, 'q3', { preferred: true }).expect(200)).body);
@@ -78,19 +76,21 @@ describe('review', () => {
     expect((await change(s, 'q1', { picked: 7 })).status).toBe(400);
   });
 
-  it('asks for marks when the writing cannot be read', async () => {
+  it('needs no decision about marks, and lets only the admin change them', async () => {
     const s = await makeStudent(1, full());
-    expect((await change(s, 'q2', {})).body.code).toBe('MARKS_NEEDED');
-    const { score } = (await change(s, 'q2', { marks: 0 }).expect(200)).body;
-    expect(score.rows[1]).toMatchObject({ marks: 0, needsReview: false });
+    for (const body of [{}, { marks: 4 }, { picked: 1 }, { preferred: true }]) expect((await change(s, 'q1', body, teacher)).body.code).toBe('ADMIN_ONLY');
+    await saveDetails(s).expect(200);
+    expect((await approve(s)).body).toMatchObject({ approved: true, score: { total: 5, maximum: 12 } });
   });
 
-  it('approves only after review and details, and a change removes the approval', async () => {
+  it('approves only a fully checked paper with details, and a change removes the approval', async () => {
     const s = await makeStudent(1, full());
     expect((await approve(s)).body.code).toBe('DETAILS');
     for (const name of ['', '   ', 'x'.repeat(81)]) expect((await saveDetails(s, { name })).status).toBe(400);
     await saveDetails(s).expect(200);
-    expect((await approve(s)).body.code).toBe('REVIEW_FIRST');
+    const half = await makeStudent(2, full().slice(0, 2));
+    await saveDetails(half, { rollNo: '2' }).expect(200);
+    expect((await approve(half)).body.code).toBe('NOT_CHECKED');
     const done = (await finish(s)).body;
     expect(done).toMatchObject({ approved: true, score: { total: 6.5, maximum: 12, percentage: 54.17 } });
     expect((await change(s, 'q1', { marks: 4 })).body.approved).toBe(false);
@@ -123,6 +123,7 @@ describe('review', () => {
     await login('o@example.com', undefined, other).expect(200);
     expect((await other.get(path(s))).status).toBe(404);
     expect((await change(s, 'q1', { marks: 4 }, other)).status).toBe(404);
+    expect((await send('post', `/api/tests/${test.id}/use-key`, {}, other)).status).toBe(404);
     expect((await other.get(`/api/results/${resultId}/report`)).status).toBe(404);
     expect((await send('delete', `/api/results/${resultId}`, undefined, other)).status).toBe(404);
     expect((await other.get('/api/results')).body.results).toEqual([]);

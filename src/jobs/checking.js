@@ -52,7 +52,7 @@ async function readPaper({ test, ask, signal }) {
       schema: paperSchema,
       effort: 'high',
       content: [...(await numberedImages(pages, LARGE)), text('List and solve every question of this paper.')],
-      check: (d) => d.questions.length > 0,
+      check: (d) => d.questions.length > 0 && d.questions.every((q) => q.maxMarks > 0),
     });
     extract.questions = uniqueLabels(extract.questions);
     await Test.updateOne({ _id: test._id }, { paper: { extract } }); // saved, so Try Again continues from here
@@ -92,9 +92,10 @@ export function buildKey(extract, compared) {
   const questions = extract.questions.map((q) => {
     const a = compared.answers.find((x) => x.label === q.label);
     const issues = [];
-    if (q.maxMarks === null || q.maxMarks <= 0) issues.push('The marks for this question are not shown on the paper.');
+    if (!(q.maxMarks > 0)) issues.push('The marks for this question are not shown on the paper.');
+    else if (q.marksPrinted === false) issues.push(`The paper does not show the marks of this question, so ${q.maxMarks} is used.`);
     if (q.problem) issues.push(`The question may have a mistake: ${q.problem}`);
-    if (a.result === 'missing') issues.push('This question is not in the answer key. Please check the answer below.');
+    if (a.result === 'missing') issues.push('This question is not in the answer key, so it was solved separately.');
     if (a.result === 'different') issues.push(`The answer key says "${a.keyAnswer}", but solving it gives "${q.answer}". ${a.note ?? ''}`.trim());
     else if (a.note) issues.push(a.note);
     return {

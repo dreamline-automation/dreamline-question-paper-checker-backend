@@ -5,7 +5,7 @@ const clamp = (n, max) => Math.min(Math.max(Number.isFinite(n) ? n : 0, 0), max)
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 export function attemptMarks(attempt, maxMarks) {
-  if (attempt.readable === 'no') return null; // never guess: the teacher decides
+  if (attempt.readable === 'no') return 0; // never guess: no marks for writing that nobody can read
   return clamp(round(sum(attempt.steps.map((s) => clamp(s.marks, clamp(s.outOf, maxMarks))))), maxMarks);
 }
 
@@ -25,8 +25,8 @@ export const sortAttempts = (attempts = []) => attempts.toSorted((a, b) => place
 function scoreQuestion(q, answer, review) {
   const attempts = sortAttempts(answer?.attempts);
   const valid = attempts.filter((a) => !a.crossedOut);
-  // Default: the first attempt that is not crossed out. The teacher can choose another one.
-  const picked = attempts[review?.picked] ?? valid[0] ?? null;
+  // The first attempt that is not crossed out and can be read. The admin can choose another one.
+  const picked = attempts[review?.picked] ?? valid.find((a) => a.readable !== 'no') ?? valid[0] ?? null;
   const flags = [];
   if (!answer) flags.push('notChecked');
   if (valid.length > 1) flags.push('answeredTwice');
@@ -35,7 +35,7 @@ function scoreQuestion(q, answer, review) {
   if (picked?.readable === 'partly') flags.push('partlyReadable');
   if (picked?.reviewReason) flags.push('unsure');
 
-  const given = review?.marks ?? null; // marks typed by the teacher
+  const given = review?.marks ?? null; // marks typed by the admin
   const answered = picked !== null || given > 0;
   const marks = given !== null ? clamp(given, q.maxMarks) : picked ? attemptMarks(picked, q.maxMarks) : 0;
   return {
@@ -52,7 +52,6 @@ function scoreQuestion(q, answer, review) {
     feedback: review?.feedback ?? picked?.feedback ?? '',
     changed: given !== null,
     flags,
-    reviewed: Boolean(review?.reviewed),
     start: picked ? place(picked) : answered ? Number.MAX_SAFE_INTEGER : Infinity,
     preferred: Boolean(review?.preferred),
   };
@@ -69,7 +68,7 @@ export function scoreSheet({ questions, choices }, answers, reviews = []) {
       const list = ids.map((id) => byId.get(id)).filter(Boolean);
       return { list, start: Math.min(...list.map((r) => r.start)), preferred: list.some((r) => r.preferred) };
     });
-    // The teacher's choice comes first, then the order in which the student wrote.
+    // The admin's choice comes first, then the order in which the student wrote.
     const attempted = options.filter((o) => o.start !== Infinity).sort((a, b) => b.preferred - a.preferred || a.start - b.start);
     for (const extra of attempted.slice(choice.choose)) {
       for (const r of extra.list) Object.assign(r, { status: 'extra', marks: 0, flags: [...r.flags, 'extraAttempt'] });
@@ -80,18 +79,18 @@ export function scoreSheet({ questions, choices }, answers, reviews = []) {
   }
 
   for (const r of rows) {
-    r.needsReview = r.marks === null || (r.flags.length > 0 && !r.reviewed);
     delete r.start;
     delete r.preferred;
   }
   const maximum = maximumMarks(questions, choices);
-  const total = Math.min(sum(rows.map((r) => r.marks ?? 0)), maximum);
+  const total = Math.min(sum(rows.map((r) => r.marks)), maximum);
   return {
     rows,
     total,
     maximum,
     percentage: maximum ? Math.round((total / maximum) * 10_000) / 100 : 0,
-    needsReview: rows.filter((r) => r.needsReview).length,
+    // Only a note: a clearer photo could help. It never stops the report.
+    hardToRead: rows.filter((r) => r.status === 'counted' && !r.changed && r.flags.some((f) => f === 'unreadable' || f === 'partlyReadable')).length,
   };
 }
 
@@ -101,7 +100,7 @@ export function topicsToImprove(rows) {
   for (const r of rows) {
     if (!r.topic || !['counted', 'notAttempted'].includes(r.status)) continue;
     const t = topics.get(r.topic) ?? { topic: r.topic, marks: 0, maxMarks: 0 };
-    t.marks += r.marks ?? 0;
+    t.marks += r.marks;
     t.maxMarks += r.maxMarks;
     topics.set(r.topic, t);
   }

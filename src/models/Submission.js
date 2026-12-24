@@ -24,7 +24,7 @@ const schema = new mongoose.Schema(
     details: { name: String, className: String, subject: String, testNumber: String },
     answers: [{ _id: false, questionId: { type: String, required: true }, topic: String, attempts: [attempt] }],
     unmatched: [{ _id: false, page: Number, note: String }],
-    // The teacher's changes. The first checking above is never overwritten.
+    // The admin's changes. The first checking above is never overwritten.
     reviews: [{
       _id: false,
       questionId: { type: String, required: true },
@@ -34,7 +34,6 @@ const schema = new mongoose.Schema(
       mistake: String,
       correctMethod: String,
       feedback: String,
-      reviewed: Boolean,
     }],
     confirmedDetails: {
       type: new mongoose.Schema({ name: String, rollNo: String, className: String, subject: String, testNumber: String }, { _id: false }),

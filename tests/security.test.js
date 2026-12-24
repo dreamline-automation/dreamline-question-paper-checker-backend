@@ -111,7 +111,7 @@ describe('attacks on the addresses', () => {
     ['get', '/api/admin/teachers'], ['patch', `/api/admin/teachers/${X}`], ['post', `/api/admin/teachers/${X}/password`], ['get', '/api/admin/usage'], ['post', '/api/admin/sheet/retry'],
     ['get', '/api/tests'], ['post', '/api/tests'], ['get', `/api/tests/${X}`], ['delete', `/api/tests/${X}`], ['post', `/api/tests/${X}/uploads`],
     ['delete', `/api/tests/${X}/uploads/${X}`], ['get', `/api/tests/${X}/pages/${X}/image`], ['patch', `/api/tests/${X}/pages/${X}`], ['delete', `/api/tests/${X}/pages/${X}`],
-    ['put', `/api/tests/${X}/order`], ['post', `/api/tests/${X}/students`], ['post', `/api/tests/${X}/read-paper`], ['put', `/api/tests/${X}/key`],
+    ['put', `/api/tests/${X}/order`], ['post', `/api/tests/${X}/students`], ['post', `/api/tests/${X}/read-paper`], ['put', `/api/tests/${X}/key`], ['post', `/api/tests/${X}/use-key`],
     ['post', `/api/tests/${X}/read-sheets`], ['post', `/api/tests/${X}/check`], ['get', `/api/tests/${X}/students/${X}`],
     ['patch', `/api/tests/${X}/students/${X}/questions/q1`], ['put', `/api/tests/${X}/students/${X}/details`], ['post', `/api/tests/${X}/students/${X}/approve`],
     ['get', '/api/results'], ['get', `/api/results/${X}/report`], ['delete', `/api/results/${X}`],
