@@ -166,7 +166,7 @@ async function checkStudent({ test, submission, ask, signal }) {
   }
 
   // A group without a usable answer is halved and tried again on the first, cheap model, down to single questions.
-  // The other model costs much more, so it gets only the questions that still fail, together at the end.
+  // Questions that still fail go to the next model, together at the end. Without a next model, they wait for Try Again.
   const waiting = inGroups(left);
   const difficult = [];
   let unusable = 0;

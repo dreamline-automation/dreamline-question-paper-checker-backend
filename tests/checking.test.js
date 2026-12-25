@@ -180,12 +180,16 @@ describe('checking students', () => {
     await work();
     expect(fake.calls).toHaveLength(2);
   });
-  it('retries when busy, then uses the next model', async () => {
+  it('retries when busy, then stops without using another model', async () => {
     await readyToCheck();
-    fake.state.script = (body) => (body.model === 'claude-haiku-5-5' ? { status: 529, error: 'overloaded_error' } : goodReply(body));
+    fake.state.script = () => ({ status: 529, error: 'overloaded_error' });
     await post('/check');
     await work();
-    expect(fake.calls.map((c) => c.model.split('-')[1])).toEqual(['haiku', 'haiku', 'sonnet', 'haiku', 'haiku', 'sonnet']);
+    expect(fake.calls.map((c) => c.model)).toEqual(Array(4).fill('claude-haiku-5-5'));
+    expect((await view()).students.map((s) => s.job.status)).toEqual(['failed', 'failed']);
+    fake.state.script = goodReply;
+    await post('/check').expect(202);
+    await work();
     expect((await view()).students.every((s) => s.checked)).toBe(true);
   });
   it('handles an answer that breaks off, is cut short or has the wrong shape', async () => {
@@ -197,20 +201,24 @@ describe('checking students', () => {
     expect((await view()).students.every((s) => s.checked)).toBe(true);
     expect(await Usage.countDocuments({ result: /unusable/ })).toBe(2); // these also cost money
   });
-  it('splits a group that fails, and uses the expensive model once, only for what still fails', async () => {
+  it('splits a group that fails, keeps what worked, and tries only the rest again', async () => {
     await readyToCheck();
     const idsOf = (body) => body.messages[0].content.at(-1).text.match(/q\d+(?= \()/g).join();
     const failed = { stop: 'schema_enforcement_failed', text: '{"answers": [' };
-    fake.state.script = (body) => (body.model === 'claude-haiku-5-5' && idsOf(body).includes('q2') ? failed : goodReply(body));
+    fake.state.script = (body) => (idsOf(body).includes('q2') ? failed : goodReply(body));
     await post('/check');
     await processNextJob(ask);
-    expect(fake.calls.map((c) => [c.model.split('-')[1], idsOf(c)])).toEqual([
-      ['haiku', 'q1,q2,q3,q4'], ['haiku', 'q1,q2'], ['haiku', 'q1'], ['haiku', 'q2'], ['haiku', 'q2'], ['haiku', 'q3,q4'], ['sonnet', 'q2'],
-    ]);
-    // The beginning stays the same, so it is read at the low price. The single last request does not pay to store it.
+    expect(fake.calls.map(idsOf)).toEqual(['q1,q2,q3,q4', 'q1,q2', 'q1', 'q2', 'q2', 'q3,q4']);
+    expect(new Set(fake.calls.map((c) => c.model))).toEqual(new Set(['claude-haiku-5-5']));
+    // The beginning stays the same, so it is read at the low price.
     const beginning = (c) => JSON.stringify(c.messages[0].content.slice(0, -1));
-    expect(new Set(fake.calls.slice(0, 6).map(beginning)).size).toBe(1);
-    expect(JSON.stringify(fake.calls[6].messages)).not.toContain('cache_control');
+    expect(new Set(fake.calls.map(beginning)).size).toBe(1);
+    expect((await view()).students[0]).toMatchObject({ checked: false, checkedQuestions: 3, job: { status: 'failed' } });
+    fake.state.script = goodReply;
+    fake.calls.length = 0;
+    await post('/check').expect(202);
+    await work();
+    expect(fake.calls.map(idsOf).sort()).toEqual(['q1,q2,q3,q4', 'q2']); // the first is the other student
     expect((await view()).students[0]).toMatchObject({ checked: true, score: { total: 3, maximum: 9 } });
   });
   it('stops splitting when nothing works, and keeps the cost low', async () => {
@@ -218,7 +226,7 @@ describe('checking students', () => {
     fake.state.script = () => ({ stop: 'schema_enforcement_failed', text: '' });
     await post('/check');
     await processNextJob(ask);
-    expect(fake.calls).toHaveLength(13); // 4 questions: 1 + 2 + 4 × 2, then 2 on the last model
+    expect(fake.calls).toHaveLength(11); // 4 questions: 1 + 2 + 4 × 2
     expect((await view()).students[0]).toMatchObject({ checked: false, job: { status: 'failed' } });
   });
   it('students checked together do not each pay for the question paper', async () => {

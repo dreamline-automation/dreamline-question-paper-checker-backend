@@ -35,10 +35,9 @@
 - Step marks, other correct methods, repeated answers, crossed-out work, choices and extra attempts
 - All marks, limits, totals and percentages are calculated in `src/services/score.js`, never by the checking service
 - Saved after every 8 questions; Try Again continues from there; finished work is never paid for twice
-- A group of questions without a usable answer is split and tried again on the cheaper model. The expensive model gets
-  only the questions that still fail, together at the end
+- A group of questions without a usable answer is split and tried again. What still fails waits for Try Again
 - Students of one test share the stored question paper, also when they are checked at the same time
-- Busy: retries with longer waits, then the next model. Wrong key or no credit: stops at once and tells the admin
+- Busy: retries with longer waits, then stops and shows Try Again. Wrong key or no credit: stops at once and tells the admin
 - Monthly limit and the cost of each check are on the admin's "Cost and problems" screen
 
 ## Phase 4
@@ -112,7 +111,8 @@ To check on the live server: HTTPS, and the visitor address behind the hosting s
   failed twice and was then done by the expensive model. Changed as described in Phase 3; not yet measured on a real paper
 
 - Owner's decision: lowest cost comes first. The cheapest model does everything: it reads the paper and key and marks the
-  answers (`MODELS`). The next model is used only when the cheapest one fails. About $0.03 for each student like this one
+  answers (`MODELS`). There is no backup
+  model: if it fails, checking stops, finished questions are kept, and Try Again continues. About $0.03 for each student like this one
 - Reading a paper and key with the cheapest model was not tried on a real paper yet. A mistake there affects every student
 - Trial of the cheapest model on the same paper: same total (15 of 80) and the same marks for 8 of 13 counted answers;
   none of the 4 long answers had exactly the same marks, and it missed one crossed-out attempt
