@@ -79,9 +79,9 @@ To check on the live server: HTTPS, and the visitor address behind the hosting s
 - Memory measured: up to 0.8 GB with a 46 MB scanned PDF, so the server needs at least 1 GB
 - Not done: nothing was bought or put online, and no hosting service was tested
 
-## Windows program
-- `desktop/`: own window, settings form, encrypted settings, same backend and screens
-- Built, installed and tested by GitHub on Windows (`.github/workflows/windows-app.yml`)
+## Web app only (owner's decision)
+- The Windows program (.exe) was removed. The app is used in the browser, on a phone or a computer
+- `Start Paper Checker.bat` still starts the web app on a Windows computer; GitHub tests it after every push (`tests.yml`)
 
 ## Taking photos on a phone
 - "Take photo" opens the phone camera for the question paper, answer key and answer sheets; each photo uploads by itself

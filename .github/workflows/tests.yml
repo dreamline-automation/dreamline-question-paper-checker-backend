@@ -1,0 +1,41 @@
+# Runs all tests, and starts the app with the double-click file on a real Windows computer.
+name: Tests
+on:
+  push:
+    branches: [main]
+    paths: ['tests/**', 'src/**', 'web/**', 'assets/**', 'scripts/**', 'package*.json', '*.bat', '.github/workflows/tests.yml']
+concurrency:
+  group: tests
+  cancel-in-progress: true
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: pwsh
+jobs:
+  backend:
+    name: Backend and double-click file
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - name: Start MongoDB
+        run: Set-Service MongoDB -StartupType Manual; Start-Service MongoDB
+      - run: npm ci
+      - run: npm test
+        env: { TEST_MONGODB_URI: 'mongodb://127.0.0.1:27017' }
+      - name: Double-click file
+        run: |
+          "MONGODB_URI='mongodb://127.0.0.1:27017/'`nSIGNUP_SECRET='test-secret-code'`nADMIN_EMAIL='admin@example.com'`nAPP_ORIGIN='http://localhost:5173'" | Set-Content .env
+          $p = Start-Process cmd -ArgumentList '/c', '"Start Paper Checker.bat" > start.log 2>&1' -PassThru
+          $ok = $false
+          foreach ($i in 1..90) { try { $r = Invoke-RestMethod http://127.0.0.1:4000/healthz; if ($r.ok) { $ok = $true; break } } catch {}; Start-Sleep 1 }
+          Start-Sleep 3
+          Get-Content start.log
+          if (-not $ok) { throw 'The app did not start' }
+          if ($r.address -ne 'http://localhost:4000') { throw 'Wrong address' }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Dreamline Paper Checker.lnk'))) { throw 'No desktop icon' }
+          taskkill /t /f /pid $p.Id
+          exit 0
