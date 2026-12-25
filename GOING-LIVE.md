@@ -1,6 +1,16 @@
 # How to put the app online
 
-Nothing is online yet. Follow these steps when you are ready. It takes about one hour.
+## The live site
+
+The app is on Hostinger (Premium plan) at **https://check.dreamlineachieveracademy.in**, separate from the WordPress website.
+
+- **Secret settings:** hPanel > Websites > check.dreamlineachieveracademy.in > Manage > Environment variables. Never in GitHub or a chat.
+- **Start file:** `src/hostinger.cjs`, Node.js 22, no build command.
+- **To put a new version online:** run `scripts/pack-live.sh`. It packs the last commit in the `live-package` branch. Then
+  download that branch to the folder `pkg` of the site and build from `pkg/app.zip`. If GitHub is connected in hPanel,
+  the site can build from `main` by itself and none of this is needed.
+
+The rest of this page is for using another hosting website instead.
 
 ## Before you start
 
