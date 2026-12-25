@@ -111,8 +111,9 @@ To check on the live server: HTTPS, and the visitor address behind the hosting s
 - First real test (53 questions, 1 student, 8 answer pages): $1.18, of which about $0.50 was one group of questions that
   failed twice and was then done by the expensive model. Changed as described in Phase 3; not yet measured on a real paper
 
-- Owner's decision: lowest cost comes first. Students' answers are marked by the cheapest model (`MARK_MODELS`), about
-  $0.03 for each student like this one. The paper and the key are still read by the better model (`CHECK_MODELS`)
+- Owner's decision: lowest cost comes first. The cheapest model does everything: it reads the paper and key and marks the
+  answers (`MODELS`). The next model is used only when the cheapest one fails. About $0.03 for each student like this one
+- Reading a paper and key with the cheapest model was not tried on a real paper yet. A mistake there affects every student
 - Trial of the cheapest model on the same paper: same total (15 of 80) and the same marks for 8 of 13 counted answers;
   none of the 4 long answers had exactly the same marks, and it missed one crossed-out attempt
 

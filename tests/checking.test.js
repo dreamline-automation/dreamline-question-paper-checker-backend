@@ -97,7 +97,7 @@ describe('question paper and key', () => {
     expect(fake.calls.map(kindOf)).toEqual(['paper']);
     const sent = fake.calls[0].messages[0].content;
     expect(sent.filter((b) => b.type === 'image')).toHaveLength(2); // one page of each
-    expect(fake.calls.map((c) => c.model)).toEqual(['claude-sonnet-5-6']); // a mistake here would affect every student
+    expect(fake.calls.map((c) => c.model)).toEqual(['claude-haiku-5-5']); // the cheapest one
     const { paper } = await view();
     expect(paper).toMatchObject({ confirmed: true, printedTotal: 10, total: 9 });
     expect(paper.choices).toEqual([{ choose: 1, options: [['q3'], ['q4']] }]);

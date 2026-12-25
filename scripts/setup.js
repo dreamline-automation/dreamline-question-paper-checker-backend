@@ -22,7 +22,7 @@ const values = {
   SIGNUP_SECRET: randomBytes(9).toString('base64url'),
   ADMIN_EMAIL: admin,
   ANTHROPIC_API_KEY: key,
-  CHECK_MODELS: 'claude-sonnet-5-6,claude-opus-5-6',
+  MODELS: 'claude-haiku-5-5,claude-sonnet-5-6',
   MONTHLY_LIMIT_USD: '25',
   APP_ORIGIN: 'http://localhost:5173',
   FILE_DAYS: '30',

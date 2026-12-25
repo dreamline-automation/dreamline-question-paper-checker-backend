@@ -13,8 +13,8 @@ const schema = z.object({
   ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email('must be a valid email')),
   APP_ORIGIN: z.url('must be a web address').transform((u) => new URL(u).origin),
   ANTHROPIC_API_KEY: optional,
-  CHECK_MODELS: models('claude-sonnet-5-6,claude-opus-5-6'), // question paper and answer key
-  MARK_MODELS: models('claude-haiku-5-5,claude-sonnet-5-6'), // every student's answers
+  // For everything. A new name on purpose: older .env files still have CHECK_MODELS with the expensive models.
+  MODELS: models('claude-haiku-5-5,claude-sonnet-5-6'),
   MONTHLY_LIMIT_USD: z.coerce.number().positive().default(25),
   GOOGLE_SHEET_ID: optional,
   GOOGLE_SERVICE_ACCOUNT_EMAIL: optional,

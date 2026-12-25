@@ -76,8 +76,6 @@ computer, **without the quote marks** at the start and end.
 | `SIGNUP_SECRET` | from `.env` |
 | `ADMIN_EMAIL` | from `.env` |
 | `ANTHROPIC_API_KEY` | from `.env` |
-| `CHECK_MODELS` | from `.env` |
-| `MARK_MODELS` | from `.env`, or leave it out for the cheapest marking |
 | `MONTHLY_LIMIT_USD` | from `.env` |
 | `FILE_DAYS` | from `.env` |
 | `STORAGE_LIMIT_MB` | `400` for the free MongoDB plan, `4000` for the Flex plan |

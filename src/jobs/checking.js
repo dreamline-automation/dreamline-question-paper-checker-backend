@@ -145,7 +145,6 @@ async function checkStudent({ test, submission, ask, signal }) {
     const result = await ask({
       owner: test.owner, test: test._id, submission: submission._id, signal,
       purpose: 'check answers',
-      marking: true,
       system: MARK_SYSTEM,
       schema: markSchema,
       effort: 'medium',

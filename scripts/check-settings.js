@@ -35,7 +35,7 @@ if (admin && admin.email !== env.ADMIN_EMAIL) await answer({ field: 'ADMIN_EMAIL
 if (env.ANTHROPIC_API_KEY) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, authToken: null, maxRetries: 1 });
   try {
-    for (const model of new Set([...env.CHECK_MODELS, ...env.MARK_MODELS])) await client.models.retrieve(model);
+    for (const model of env.MODELS) await client.models.retrieve(model);
   } catch (err) {
     await answer({
       field: 'ANTHROPIC_API_KEY',
